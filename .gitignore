@@ -2,3 +2,71 @@ wms_venv/
 __pycache__/
 *.pyc
 .vscode/
+
+# ==============================
+# Python / Backend
+# ==============================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+wms_venv/
+.env
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ==============================
+# Node / Frontend
+# ==============================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs
+dist/
+build/
+
+# Vite / React cache
+.vite/
+
+# ==============================
+# OS / Editor junk
+# ==============================
+.DS_Store
+Thumbs.db
+
+# VS Code (keep settings optional)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ==============================
+# Logs & runtime files
+# ==============================
+*.log
+*.pid
+
+# ==============================
+# Camera / CV artifacts (future-proof)
+# ==============================
+*.avi
+*.mp4
+*.jpg
+*.png
+captures/
+recordings/
+
+# ==============================
+# Secrets (IMPORTANT)
+# ==============================
+.env.local
+.env.production
+.env.development
