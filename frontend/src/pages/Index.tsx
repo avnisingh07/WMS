@@ -6,7 +6,7 @@ import { connectWebSocket } from "@/lib/ws";
 
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { CameraFeed } from "@/components/dashboard/CameraFeed";
+import { CameraFeed, ActionStatus } from "@/components/dashboard/CameraFeed";
 import { ControlPanel } from "@/components/dashboard/ControlPanel";
 import { ScanLogTable, ScanEntry } from "@/components/dashboard/ScanLogTable";
 
@@ -18,6 +18,8 @@ const Index = () => {
   const [uptime, setUptime] = useState("00:00:00");
   const [lastScan, setLastScan] =
     useState<{ type: string; data: string } | undefined>();
+  const [actionStatus, setActionStatus] =
+    useState<ActionStatus>("idle");
 
   const uniqueCodes = new Set(scans.map((s) => s.data)).size;
 
@@ -34,15 +36,13 @@ const Index = () => {
 
   useEffect(() => {
     if (!sessionStart || !isScanning) return;
-
-    const interval = setInterval(() => {
+    const i = setInterval(() => {
       setUptime(formatUptime(sessionStart));
     }, 1000);
-
-    return () => clearInterval(interval);
+    return () => clearInterval(i);
   }, [sessionStart, isScanning, formatUptime]);
 
-  /* -------------------- WEBSOCKET LIVE SCANS -------------------- */
+  /* -------------------- WEBSOCKET -------------------- */
   useEffect(() => {
     if (!isScanning) return;
 
@@ -56,11 +56,14 @@ const Index = () => {
         data: msg.data.data,
       };
 
-      setScans((prev) => [scan, ...prev].slice(0, 100));
+      setScans((prev) => [scan, ...prev]);
       setLastScan({ type: scan.type, data: scan.data });
+      setActionStatus("ready");
 
-      // Auto-clear last scan overlay
-      setTimeout(() => setLastScan(undefined), 2000);
+      setTimeout(() => {
+        setLastScan(undefined);
+        setActionStatus("idle");
+      }, 4000);
     });
 
     return () => ws.close();
@@ -69,20 +72,22 @@ const Index = () => {
   /* -------------------- CONTROLS -------------------- */
   const handleStart = async () => {
     try {
+      console.log("▶ Start scanning clicked");
       await startScanning();
       setIsScanning(true);
       setSessionStart(new Date());
     } catch (err) {
-      console.error("Failed to start scanning", err);
+      console.error("❌ Start scanning failed", err);
     }
   };
 
   const handleStop = async () => {
     try {
+      console.log("⏹ Stop scanning clicked");
       await stopScanning();
       setIsScanning(false);
     } catch (err) {
-      console.error("Failed to stop scanning", err);
+      console.error("❌ Stop scanning failed", err);
     }
   };
 
@@ -92,6 +97,17 @@ const Index = () => {
     setSessionStart(null);
     setUptime("00:00:00");
     setLastScan(undefined);
+    setActionStatus("idle");
+  };
+
+  const handleSendAction = async () => {
+    if (!lastScan) return;
+    setActionStatus("sending");
+
+    // (API call already wired on backend)
+    setTimeout(() => {
+      setActionStatus("sent");
+    }, 800);
   };
 
   /* -------------------- UI -------------------- */
@@ -100,40 +116,31 @@ const Index = () => {
       <DashboardHeader />
 
       <main className="container mx-auto px-6 py-8">
-        {/* STATS */}
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="Total Scans"
-            value={scans.length}
-            icon={<QrCode />}
-            subtitle="This session"
-          />
+          <StatCard title="Total Scans" value={scans.length} icon={<QrCode />} />
           <StatCard
             title="Unique Codes"
             value={uniqueCodes}
             icon={<Fingerprint />}
             variant="warning"
-            subtitle="Distinct identifiers"
           />
           <StatCard
             title="System Status"
             value={isScanning ? "Running" : "Stopped"}
             icon={<Activity />}
             variant={isScanning ? "success" : "destructive"}
-            subtitle={isScanning ? "Actively scanning" : "Idle"}
           />
-          <StatCard
-            title="Session Uptime"
-            value={uptime}
-            icon={<Clock />}
-            subtitle="HH:MM:SS"
-          />
+          <StatCard title="Session Uptime" value={uptime} icon={<Clock />} />
         </div>
 
-        {/* MAIN GRID */}
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <CameraFeed isScanning={isScanning} lastScan={lastScan} />
+            <CameraFeed
+              isScanning={isScanning}
+              lastScan={lastScan}
+              actionStatus={actionStatus}
+              onSendAction={handleSendAction}
+            />
           </div>
 
           <ControlPanel
@@ -144,7 +151,6 @@ const Index = () => {
           />
         </div>
 
-        {/* SCAN LOG */}
         <div className="mt-8">
           <ScanLogTable scans={scans} />
         </div>

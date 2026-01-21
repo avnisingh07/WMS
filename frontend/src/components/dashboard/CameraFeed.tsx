@@ -1,5 +1,7 @@
-import { Video, Scan, Focus } from "lucide-react";
+import { Video, Scan, Focus, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
 interface CameraFeedProps {
   isScanning: boolean;
@@ -7,9 +9,16 @@ interface CameraFeedProps {
     type: string;
     data: string;
   };
+  actionStatus: ActionStatus;
+  onSendAction: () => void;
 }
 
-export const CameraFeed = ({ isScanning, lastScan }: CameraFeedProps) => {
+export const CameraFeed = ({
+  isScanning,
+  lastScan,
+  actionStatus,
+  onSendAction,
+}: CameraFeedProps) => {
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -24,8 +33,8 @@ export const CameraFeed = ({ isScanning, lastScan }: CameraFeedProps) => {
         <div className="flex items-center gap-2">
           <div
             className={cn(
-              "h-2 w-2 rounded-full transition-colors duration-300",
-              isScanning ? "bg-success status-pulse" : "bg-muted-foreground"
+              "h-2 w-2 rounded-full transition-colors",
+              isScanning ? "bg-success animate-pulse" : "bg-muted-foreground"
             )}
           />
           <span className="font-mono text-xs text-muted-foreground">
@@ -35,62 +44,62 @@ export const CameraFeed = ({ isScanning, lastScan }: CameraFeedProps) => {
       </div>
 
       {/* Camera Container */}
-      <div className={cn("camera-feed relative overflow-hidden", isScanning && "scanline")}>
-        {/* ===== REAL MJPEG VIDEO FEED ===== */}
-        {isScanning ? (
-          <img
-            src="http://localhost:8000/video_feed"
-            alt="Live camera feed"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-muted text-muted-foreground">
-            Camera inactive
+      <div className="camera-feed relative overflow-hidden rounded-lg">
+        {/* ================= MJPEG STREAM (ALWAYS ON) ================= */}
+        <img
+          src="http://localhost:8000/video_feed"
+          alt="Live camera feed"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+
+        {/* Idle overlay (camera ON but scanning OFF) */}
+        {!isScanning && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm text-white">
+            Camera idle
           </div>
         )}
 
-        {/* ===== UI OVERLAYS ===== */}
-
-        {/* Camera overlay effects */}
-        <div className="camera-overlay pointer-events-none absolute inset-0" />
-
-        {/* Center focus target */}
+        {/* Focus Overlay */}
         {isScanning && (
           <>
             <div className="scan-target absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2" />
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <Focus className="h-12 w-12 text-primary opacity-50" />
-            </div>
+            <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
           </>
         )}
 
-        {/* Corner markers */}
-        <div className="absolute left-4 top-4 h-8 w-8 border-l-2 border-t-2 border-primary/50" />
-        <div className="absolute right-4 top-4 h-8 w-8 border-r-2 border-t-2 border-primary/50" />
-        <div className="absolute bottom-4 left-4 h-8 w-8 border-b-2 border-l-2 border-primary/50" />
-        <div className="absolute bottom-4 right-4 h-8 w-8 border-b-2 border-r-2 border-primary/50" />
-
-        {/* Camera metadata */}
-        <div className="absolute left-4 top-4 mt-10 space-y-1 font-mono text-xs text-muted-foreground">
-          <p>CAM-01 | SYSTEM CAMERA</p>
-          <p>STREAM: MJPEG</p>
-          <p>MODE: {isScanning ? "ACTIVE" : "IDLE"}</p>
-        </div>
-
-        {/* Last scan indicator */}
+        {/* Last Scan + Send Action */}
         {lastScan && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 animate-fade-in rounded border border-success/30 bg-success/10 px-4 py-2 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <Scan className="h-4 w-4 text-success" />
-              <span className="font-mono text-sm text-success">
+          <div className="absolute bottom-6 left-1/2 w-[92%] -translate-x-1/2 rounded-lg border border-success/30 bg-black/65 p-4 backdrop-blur">
+            <div className="mb-3 flex items-center gap-2 text-success">
+              <Scan className="h-4 w-4" />
+              <span className="font-mono text-sm break-all">
                 {lastScan.type}: {lastScan.data}
               </span>
             </div>
+
+            <button
+              onClick={onSendAction}
+              disabled={actionStatus !== "ready"}
+              className={cn(
+                "flex w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition",
+                actionStatus === "ready" &&
+                  "bg-success text-black hover:bg-success/90",
+                actionStatus === "sending" &&
+                  "cursor-not-allowed bg-muted text-muted-foreground",
+                actionStatus === "sent" &&
+                  "cursor-not-allowed bg-primary text-white"
+              )}
+            >
+              <Send className="h-4 w-4" />
+              {actionStatus === "ready" && "Send Action"}
+              {actionStatus === "sending" && "Sending…"}
+              {actionStatus === "sent" && "Action Sent"}
+            </button>
           </div>
         )}
 
         {/* Timestamp */}
-        <div className="absolute bottom-4 right-4 font-mono text-xs text-muted-foreground">
+        <div className="absolute bottom-2 right-3 font-mono text-xs text-muted-foreground">
           {new Date().toLocaleTimeString()}
         </div>
       </div>

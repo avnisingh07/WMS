@@ -1,25 +1,33 @@
 """
 FastAPI server for WMS Vision System
 
+Features:
 - Live camera feed (MJPEG)
 - Start / Stop scanning
 - Runtime statistics
 - WebSocket live updates (QR / Barcode events)
+- Manual task dispatch to FMS
 """
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
 import cv2
 import time
 import json
 import asyncio
 import threading
+import logging
 
-# --- Import existing modules ---
+# ------------------------------------------------------
+# Imports from WMS modules
+# ------------------------------------------------------
 from src.vision.camera_handler import CameraHandler
 from src.vision.barcode_reader import BarcodeReader
 from src.core.script_handler import ScriptHandler
+from src.integrations.fms_client import send_task_to_fms
 
 # ------------------------------------------------------
 # App initialization
@@ -28,19 +36,30 @@ app = FastAPI(title="WMS Vision Backend")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8080", "http://127.0.0.1:8080"],
+    allow_origins=["http://localhost:8080",
+        "http://localhost:8081",
+        "http://127.0.0.1:8080",
+        "http://127.0.0.1:8081",],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # ------------------------------------------------------
-# Global async loop (IMPORTANT)
+# Models
+# ------------------------------------------------------
+class WMSTask(BaseModel):
+    task_id: str
+    action: str
+    target: str
+    priority: int
+
+# ------------------------------------------------------
+# Global async event loop (WebSocket broadcasting)
 # ------------------------------------------------------
 event_loop = asyncio.new_event_loop()
-asyncio.set_event_loop(event_loop)
 
-def start_event_loop(loop):
+def start_event_loop(loop: asyncio.AbstractEventLoop):
     asyncio.set_event_loop(loop)
     loop.run_forever()
 
@@ -57,7 +76,7 @@ scanner_running = False
 start_time = None
 
 # ------------------------------------------------------
-# Initialize components
+# Initialize core components
 # ------------------------------------------------------
 camera = CameraHandler(camera_index=0)
 camera.open()
@@ -66,19 +85,19 @@ barcode_reader = BarcodeReader()
 script_handler = ScriptHandler(cooldown_seconds=3)
 
 # ------------------------------------------------------
-# WebSocket management
+# WebSocket connection management
 # ------------------------------------------------------
 active_connections: list[WebSocket] = []
 
 async def broadcast(event: dict):
-    dead = []
+    disconnected = []
     for ws in active_connections:
         try:
             await ws.send_text(json.dumps(event))
         except Exception:
-            dead.append(ws)
+            disconnected.append(ws)
 
-    for ws in dead:
+    for ws in disconnected:
         active_connections.remove(ws)
 
 @app.websocket("/ws")
@@ -92,19 +111,21 @@ async def websocket_endpoint(websocket: WebSocket):
         active_connections.remove(websocket)
 
 # ------------------------------------------------------
-# REST API
+# REST APIs
 # ------------------------------------------------------
 @app.post("/start")
 def start_scanner():
     global scanner_running, start_time
     scanner_running = True
     start_time = time.time()
+    logging.info("Scanner started")
     return {"status": "started"}
 
 @app.post("/stop")
 def stop_scanner():
     global scanner_running
     scanner_running = False
+    logging.info("Scanner stopped")
     return {"status": "stopped"}
 
 @app.get("/stats")
@@ -118,8 +139,20 @@ def get_stats():
         "actions_triggered": script_handler.actions_triggered,
     }
 
+@app.post("/send_action")
+def send_action(task: WMSTask):
+    """
+    Manual UI-triggered task dispatch to FMS
+    """
+    response = send_task_to_fms(task.dict())
+    return {
+        "status": "sent",
+        "payload": task.dict(),
+        "fms_response": response
+    }
+
 # ------------------------------------------------------
-# MJPEG Video Stream
+# MJPEG video stream (DISPLAY ONLY)
 # ------------------------------------------------------
 def frame_generator():
     while True:
@@ -127,29 +160,6 @@ def frame_generator():
         if frame is None:
             time.sleep(0.05)
             continue
-
-        if scanner_running:
-            results = barcode_reader.detect_barcodes(frame)
-
-            for barcode in results:
-                result = script_handler.process_barcode(barcode)
-                frame = barcode_reader.draw_barcode_box(frame, barcode)
-
-                if result.get("processed"):
-                    event = {
-                        "event": "scan",
-                        "data": {
-                            "type": barcode["type"],
-                            "data": barcode["data"],
-                            "action": result["action"],
-                            "timestamp": time.time(),
-                        }
-                    }
-
-                    asyncio.run_coroutine_threadsafe(
-                        broadcast(event),
-                        event_loop
-                    )
 
         success, jpeg = cv2.imencode(".jpg", frame)
         if not success:
@@ -170,7 +180,50 @@ def video_feed():
     )
 
 # ------------------------------------------------------
-# Health + shutdown
+# SCANNING WORKER (SINGLE SOURCE OF TRUTH)
+# ------------------------------------------------------
+def scanning_worker():
+    global scanner_running
+
+    logging.info("Scanning worker started")
+
+    while True:
+        if not scanner_running:
+            time.sleep(0.1)
+            continue
+
+        frame = camera.read_frame()
+        if frame is None:
+            continue
+
+        results = barcode_reader.detect_barcodes(frame)
+
+        for barcode in results:
+            result = script_handler.process_barcode(barcode)
+
+            if result.get("processed"):
+                logging.info(f"SCAN DETECTED: {barcode['data']}")
+
+                event = {
+                    "event": "scan",
+                    "data": {
+                        "type": barcode["type"],
+                        "data": barcode["data"],
+                        "action": result["action"],
+                        "timestamp": time.time(),
+                    },
+                }
+
+                asyncio.run_coroutine_threadsafe(
+                    broadcast(event),
+                    event_loop
+                )
+
+# Start scanning worker ONCE
+threading.Thread(target=scanning_worker, daemon=True).start()
+
+# ------------------------------------------------------
+# Health & shutdown
 # ------------------------------------------------------
 @app.get("/health")
 def health():
@@ -180,4 +233,4 @@ def health():
 def shutdown():
     camera.release()
     event_loop.stop()
-    print("Camera released, event loop stopped")
+    logging.info("Camera released, event loop stopped")
