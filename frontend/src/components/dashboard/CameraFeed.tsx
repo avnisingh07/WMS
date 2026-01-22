@@ -9,15 +9,11 @@ interface CameraFeedProps {
     type: string;
     data: string;
   };
-  actionStatus: ActionStatus;
-  onSendAction: () => void;
 }
 
 export const CameraFeed = ({
   isScanning,
   lastScan,
-  actionStatus,
-  onSendAction,
 }: CameraFeedProps) => {
   return (
     <div className="space-y-4">
@@ -65,37 +61,6 @@ export const CameraFeed = ({
             <div className="scan-target absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2" />
             <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
           </>
-        )}
-
-        {/* Last Scan + Send Action */}
-        {lastScan && (
-          <div className="absolute bottom-6 left-1/2 w-[92%] -translate-x-1/2 rounded-lg border border-success/30 bg-black/65 p-4 backdrop-blur">
-            <div className="mb-3 flex items-center gap-2 text-success">
-              <Scan className="h-4 w-4" />
-              <span className="font-mono text-sm break-all">
-                {lastScan.type}: {lastScan.data}
-              </span>
-            </div>
-
-            <button
-              onClick={onSendAction}
-              disabled={actionStatus !== "ready"}
-              className={cn(
-                "flex w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition",
-                actionStatus === "ready" &&
-                  "bg-success text-black hover:bg-success/90",
-                actionStatus === "sending" &&
-                  "cursor-not-allowed bg-muted text-muted-foreground",
-                actionStatus === "sent" &&
-                  "cursor-not-allowed bg-primary text-white"
-              )}
-            >
-              <Send className="h-4 w-4" />
-              {actionStatus === "ready" && "Send Action"}
-              {actionStatus === "sending" && "Sending…"}
-              {actionStatus === "sent" && "Action Sent"}
-            </button>
-          </div>
         )}
 
         {/* Timestamp */}

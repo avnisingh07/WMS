@@ -9,7 +9,7 @@ Features:
 - Manual task dispatch to FMS
 """
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -20,7 +20,7 @@ import json
 import asyncio
 import threading
 import logging
-
+import requests
 # ------------------------------------------------------
 # Imports from WMS modules
 # ------------------------------------------------------
@@ -139,17 +139,44 @@ def get_stats():
         "actions_triggered": script_handler.actions_triggered,
     }
 
+@app.get("/fms/health")
+def fms_health():
+    try:
+        response = requests.get(
+            "http://localhost:8056/api/v1/health",
+            timeout=1
+        )
+
+        if response.status_code == 200:
+            data = response.json()
+            if data.get("status") == "OK":
+                return {
+                    "status": "online",
+                    "services": data.get("services", {}),
+                    "uptime": data.get("uptime"),
+                }
+
+        # If response is not healthy
+        raise HTTPException(status_code=503, detail="FMS unhealthy")
+
+    except Exception as e:
+        logging.error(f"FMS health check failed: {e}")
+        raise HTTPException(status_code=503, detail="FMS unreachable")
+
 @app.post("/send_action")
 def send_action(task: WMSTask):
-    """
-    Manual UI-triggered task dispatch to FMS
-    """
+    logging.info(f"Send Action requested from UI: {task.dict()}")
+
     response = send_task_to_fms(task.dict())
+
+    logging.info(f"FMS response: {response}")
+
     return {
         "status": "sent",
         "payload": task.dict(),
         "fms_response": response
     }
+
 
 # ------------------------------------------------------
 # MJPEG video stream (DISPLAY ONLY)

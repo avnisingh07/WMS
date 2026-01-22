@@ -58,3 +58,16 @@ export const sendActionToFMS = async (task: WMSTaskPayload) => {
 
   return res.json();
 };
+
+/* -------------------- FMS -------------------- */
+
+export const checkFMSHealth = async (): Promise<"online" | "offline"> => {
+  try {
+    const res = await fetch("http://localhost:8000/fms/health");
+    const data = await res.json();
+    return data.status === "online" ? "online" : "offline";
+  } catch {
+    return "offline";
+  }
+};
+
