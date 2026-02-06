@@ -16,6 +16,7 @@ interface ControlPanelProps {
   onStop: () => void;
   onReset: () => void;
   onSendAction: () => void;
+  scans: any[];
 }
 
 export const ControlPanel = ({
@@ -24,17 +25,86 @@ export const ControlPanel = ({
   actionStatus,
 
   selectedStation,
-  onStationChange,
+
 
   onStart,
   onStop,
   onReset,
   onSendAction,
+  scans
+
 }: ControlPanelProps) => {
+  const [StationID, setStationID] = useState("");
+    const handleSendAction = async (stationId) => {
+   
+    try {
+  
+      console.log("➡️ Sending payload to FMS:", stationId);
+  
+
+      const payload = {
+        task_id: crypto.randomUUID(),
+        action: "MOVE",
+        target: {
+          stationId: stationId,
+        },
+        priority: 1,
+      };
+  
+ 
+      await sendActionToFMS(payload);
+  
+    } catch (err) {
+      console.error("Dispatch failed:", err);
+   
+    }
+  };
+useEffect(() => {
+  if (!scans.length) return;
+
+  const latest = scans[scans.length - 1];
+
+  let data;
+
+  if (typeof latest.data === "string") {
+    try {
+      data = JSON.parse(latest.data);
+    } catch {
+      console.warn("Fixing malformed JSON...");
+
+      try {
+        data = Function(`return (${latest.data})`)();
+      } catch {
+        console.error("Unrecoverable payload:", latest.data);
+        return;
+      }
+    }
+  } else {
+    data = latest.data;
+  }
+
+  console.log("Final data:", data.stationId);
+  if (data && data.stationId) {
+    setStationID(data.stationId);
+  }
+
+}, [scans]);
+
   return (
+  
+
     <div className="space-y-4">
       {/* Header */}
+      {/* Header */}
       <div className="flex items-center justify-between">
+        <h2 className="font-semibold uppercase tracking-wider">
+          Control Panel
+        </h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground hover:text-foreground"
+        >
         <h2 className="font-semibold uppercase tracking-wider">
           Control Panel
         </h2>
@@ -48,7 +118,7 @@ export const ControlPanel = ({
       </div>
 
       {/* Panel Body */}
-      <div className="rounded-xl border border-border/50 bg-card/80 backdrop-blur-sm p-6 space-y-6 overflow-visible relative shadow-lg">
+      <div className="rounded-lg border border-border bg-card p-6 space-y-6 overflow-visible relative">
 
         {/* Start / Stop / Reset */}
         <div className="flex flex-col gap-4 sm:flex-row">
@@ -89,24 +159,16 @@ export const ControlPanel = ({
         </div>
 
         {/* FMS STATUS */}
-        <div className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/30 p-3 text-sm">
-          <span className="font-medium text-foreground">FMS Status</span>
-          <div className="flex items-center gap-2">
-            <div
-              className={cn(
-                "h-2 w-2 rounded-full",
-                fmsStatus === "online" ? "bg-success animate-pulse" : "bg-destructive"
-              )}
-            />
-            <span
-              className={cn(
-                "font-mono font-semibold",
-                fmsStatus === "online" ? "text-success" : "text-destructive"
-              )}
-            >
-              {fmsStatus.toUpperCase()}
-            </span>
-          </div>
+        <div className="flex items-center justify-between rounded-md border p-3 text-sm">
+          <span className="font-medium">FMS Status</span>
+          <span
+            className={cn(
+              "font-mono",
+              fmsStatus === "online" ? "text-green-600" : "text-red-600"
+            )}
+          >
+            {fmsStatus.toUpperCase()}
+          </span>
         </div>
 
         {/* STATION SELECTOR */}
@@ -116,12 +178,9 @@ export const ControlPanel = ({
           </label>
 
           <select
-            value={selectedStation ?? ""}
-            onChange={(e) => {
-              e.preventDefault();
-              // onStationChange(e.target.value)}
-          }}
-            className="w-full rounded-lg border border-border/50 bg-background px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            value={StationID}
+            onChange={(e) => setStationID(e.target.value)}
+            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           >
             <option value="" disabled>
               Select Station
@@ -139,12 +198,13 @@ export const ControlPanel = ({
         </div>
 
         {/* SEND ACTION */}
+        {( console.log("Scans in ControlPanel:", scans), scans.length > 0)}
         <Button
-          onClick={onSendAction}
+          onClick={() => handleSendAction(StationID)}
           disabled={
             fmsStatus !== "online" ||
             actionStatus === "sending" ||
-            (!selectedStation && actionStatus !== "error")
+            (!StationID && actionStatus !== "error")
           }
           className={cn(
             "w-full gap-2",

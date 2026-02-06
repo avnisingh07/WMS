@@ -1,5 +1,8 @@
 import { Video, Scan, Focus, Send } from "lucide-react";
+import { Video, Scan, Focus, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
 export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
@@ -11,6 +14,10 @@ interface CameraFeedProps {
   };
 }
 
+export const CameraFeed = ({
+  isScanning,
+  lastScan,
+}: CameraFeedProps) => {
 export const CameraFeed = ({
   isScanning,
   lastScan,
@@ -29,6 +36,8 @@ export const CameraFeed = ({
         <div className="flex items-center gap-2">
           <div
             className={cn(
+              "h-2 w-2 rounded-full transition-colors",
+              isScanning ? "bg-success animate-pulse" : "bg-muted-foreground"
               "h-2 w-2 rounded-full transition-colors",
               isScanning ? "bg-success animate-pulse" : "bg-muted-foreground"
             )}
@@ -56,14 +65,17 @@ export const CameraFeed = ({
         )}
 
         {/* Focus Overlay */}
+        {/* Focus Overlay */}
         {isScanning && (
           <>
             <div className="scan-target absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2" />
+            <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
             <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
           </>
         )}
 
         {/* Timestamp */}
+        <div className="absolute bottom-2 right-3 font-mono text-xs text-muted-foreground">
         <div className="absolute bottom-2 right-3 font-mono text-xs text-muted-foreground">
           {new Date().toLocaleTimeString()}
         </div>

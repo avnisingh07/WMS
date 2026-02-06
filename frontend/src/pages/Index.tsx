@@ -138,79 +138,45 @@ const Index = () => {
   };
 
   /* -------------------- MANUAL STATION SELECT -------------------- */
-  const handleStationChange = async (stationId: string) => {
-  setSelectedStation(stationId);
 
-  const task: WMSTaskPayload = {
-    task_id: `T-${Date.now()}`,
-    action: "MOVE",
-    target: { stationId },
-    priority: 1,
-  };
+
+  /* -------------------- SEND ACTION -------------------- */
+  const handleSendAction = async () => {
+  if (!pendingTask) {
+    console.warn("No task to send");
+    return;
+  }
 
   try {
-    await createTaskInWMS({ ...task, source: "MANUAL" });
+    // 🔴 RESET STATE FIRST
+    setActionStatus("sending");
 
-    // ✅ UI log (IMMEDIATE, just like QR)
+    console.log("➡️ Sending payload to FMS:", pendingTask);
+
+    await sendActionToFMS(pendingTask);
+
     setScans((prev) => [
       {
         id: crypto.randomUUID(),
         timestamp: new Date(),
         type: "DISPATCH",
-        data: stationId,
+        data: pendingTask.target.stationId,
       },
       ...prev,
     ]);
 
-    setPendingTask(task);
-    setActionStatus("idle");
+    setActionStatus("sent");
+
+    setTimeout(() => {
+      setPendingTask(null);
+      setSelectedStation(null);
+      setActionStatus("idle");
+    }, 1500);
   } catch (err) {
-    console.error("Manual task creation failed:", err);
+    console.error("Dispatch failed:", err);
     setActionStatus("error");
   }
 };
-
-
-  /* -------------------- SEND ACTION -------------------- */
-  const handleSendAction = async () => 
-  {
-    if (!pendingTask) 
-    {
-      console.warn("No task to send");
-      return;
-    }
-
-    try 
-    {
-      // 🔴 RESET STATE FIRST
-      setActionStatus("sending");
-
-      console.log("➡️ Sending payload to FMS:", pendingTask);
-
-      await sendActionToFMS(pendingTask);
-
-      setScans((prev) => [
-        {
-          id: crypto.randomUUID(),
-          timestamp: new Date(),
-          type: "DISPATCH",
-          data: pendingTask.target.stationId,
-        },
-        ...prev,
-      ]);
-
-      setActionStatus("sent");
-
-      setTimeout(() => {
-        setPendingTask(null);
-        setSelectedStation(null);
-        setActionStatus("idle");
-      }, 1500);
-    } catch (err) {
-      console.error("Dispatch failed:", err);
-      setActionStatus("error");
-    }
-  };
 
 
   /* -------------------- UI -------------------- */
@@ -225,26 +191,17 @@ const Index = () => {
           </p>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard 
-            title="Total Scans" 
-            value={scans.length} 
-            icon={<QrCode />}
-            variant={scans.length > 0 ? "success" : "default"}
-          />
-          <StatCard 
-            title="Unique Codes" 
-            value={uniqueCodes} 
-            icon={<Fingerprint />}
-            variant={uniqueCodes > 0 ? "success" : "default"}
-          />
+      <main className="container mx-auto px-6 py-8">
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard title="Total Scans" value={scans.length} icon={<QrCode />} />
+          <StatCard title="Unique Codes" value={uniqueCodes} icon={<Fingerprint />} />
           <StatCard
             title="System Status"
             value={isScanning ? "Running" : "Stopped"}
             icon={<Activity />}
             variant={isScanning ? "success" : "default"}
           />
+          <StatCard title="Session Uptime" value={uptime} icon={<Clock />} />
           <StatCard 
             title="Session Uptime" 
             value={uptime} 
@@ -253,37 +210,28 @@ const Index = () => {
           />
         </div>
 
+        <div className="grid gap-8 lg:grid-cols-3">
+          <div className="lg:col-span-2">
         {/* Main Content Grid */}
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-6">
             <CameraFeed isScanning={isScanning} lastScan={lastScan} />
           </div>
 
-          <div className="space-y-6">
-            <ControlPanel
-              isScanning={isScanning}
-              fmsStatus={fmsStatus}
-              actionStatus={actionStatus}
-              selectedStation={selectedStation}
-              onStationChange={handleStationChange}
-              onStart={handleStart}
-              onStop={handleStop}
-              onReset={handleReset}
-              onSendAction={handleSendAction}
-            />
-          </div>
+          <ControlPanel
+            isScanning={isScanning}
+            fmsStatus={fmsStatus}
+            actionStatus={actionStatus}
+            selectedStation={selectedStation}
+            onStart={handleStart}
+            onStop={handleStop}
+            onReset={handleReset}
+            onSendAction={handleSendAction}
+            scans={scans}
+          />
         </div>
 
-        {/* Scan Log Table */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight">Scan Log</h2>
-              <p className="text-sm text-muted-foreground">
-                Recent scanning activity and dispatch records
-              </p>
-            </div>
-          </div>
+        <div className="mt-8">
           <ScanLogTable scans={scans} />
         </div>
       </main>
