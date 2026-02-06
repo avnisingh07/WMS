@@ -1,6 +1,9 @@
 import { Play, Square, RotateCcw, Settings, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
+import { sendActionToFMS } from "@/lib/api";
+import { stat } from "fs";
 
 export type ActionStatus = "idle" | "sending" | "sent" | "error";
 
@@ -10,12 +13,12 @@ interface ControlPanelProps {
   actionStatus: ActionStatus;
 
   selectedStation: string | null;
-  onStationChange: (stationId: string) => void;
 
   onStart: () => void;
   onStop: () => void;
   onReset: () => void;
   onSendAction: () => void;
+  scans: any[];
 }
 
 export const ControlPanel = ({
@@ -24,14 +27,74 @@ export const ControlPanel = ({
   actionStatus,
 
   selectedStation,
-  onStationChange,
+
 
   onStart,
   onStop,
   onReset,
   onSendAction,
+  scans
+
 }: ControlPanelProps) => {
+  const [StationID, setStationID] = useState("");
+    const handleSendAction = async (stationId) => {
+   
+    try {
+  
+      console.log("➡️ Sending payload to FMS:", stationId);
+  
+
+      const payload = {
+        task_id: crypto.randomUUID(),
+        action: "MOVE",
+        target: {
+          stationId: stationId,
+        },
+        priority: 1,
+      };
+  
+ 
+      await sendActionToFMS(payload);
+  
+    } catch (err) {
+      console.error("Dispatch failed:", err);
+   
+    }
+  };
+useEffect(() => {
+  if (!scans.length) return;
+
+  const latest = scans[scans.length - 1];
+
+  let data;
+
+  if (typeof latest.data === "string") {
+    try {
+      data = JSON.parse(latest.data);
+    } catch {
+      console.warn("Fixing malformed JSON...");
+
+      try {
+        data = Function(`return (${latest.data})`)();
+      } catch {
+        console.error("Unrecoverable payload:", latest.data);
+        return;
+      }
+    }
+  } else {
+    data = latest.data;
+  }
+
+  console.log("Final data:", data.stationId);
+  if (data && data.stationId) {
+    setStationID(data.stationId);
+  }
+
+}, [scans]);
+
   return (
+  
+
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -108,8 +171,8 @@ export const ControlPanel = ({
           </label>
 
           <select
-            value={selectedStation ?? ""}
-            onChange={(e) => onStationChange(e.target.value)}
+            value={StationID}
+            onChange={(e) => setStationID(e.target.value)}
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           >
             <option value="" disabled>
@@ -128,12 +191,13 @@ export const ControlPanel = ({
         </div>
 
         {/* SEND ACTION */}
+        {( console.log("Scans in ControlPanel:", scans), scans.length > 0)}
         <Button
-          onClick={onSendAction}
+          onClick={() => handleSendAction(StationID)}
           disabled={
             fmsStatus !== "online" ||
             actionStatus === "sending" ||
-            (!selectedStation && actionStatus !== "error")
+            (!StationID && actionStatus !== "error")
           }
           className={cn(
             "w-full gap-2",

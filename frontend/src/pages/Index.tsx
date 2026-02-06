@@ -139,37 +139,6 @@ const Index = () => {
   };
 
   /* -------------------- MANUAL STATION SELECT -------------------- */
-  const handleStationChange = async (stationId: string) => {
-  setSelectedStation(stationId);
-
-  const task: WMSTaskPayload = {
-    task_id: `T-${Date.now()}`,
-    action: "MOVE",
-    target: { stationId },
-    priority: 1,
-  };
-
-  try {
-    await createTaskInWMS({ ...task, source: "MANUAL" });
-
-    // ✅ UI log (IMMEDIATE, just like QR)
-    setScans((prev) => [
-      {
-        id: crypto.randomUUID(),
-        timestamp: new Date(),
-        type: "DISPATCH",
-        data: stationId,
-      },
-      ...prev,
-    ]);
-
-    setPendingTask(task);
-    setActionStatus("idle");
-  } catch (err) {
-    console.error("Manual task creation failed:", err);
-    setActionStatus("error");
-  }
-};
 
 
   /* -------------------- SEND ACTION -------------------- */
@@ -238,11 +207,11 @@ const Index = () => {
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
             selectedStation={selectedStation}
-            onStationChange={handleStationChange}
             onStart={handleStart}
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
+            scans={scans}
           />
         </div>
 
