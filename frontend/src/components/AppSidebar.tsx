@@ -116,22 +116,19 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-sidebar-border bg-sidebar">
-      <SidebarHeader className="border-b border-sidebar-border p-4 bg-gradient-to-r from-sidebar-accent/50 to-transparent">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg shadow-primary/20">
-            <Package className="h-5 w-5" />
+    <Sidebar collapsible="icon" className="border-r">
+      <SidebarHeader className="border-b p-4">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <Package className="h-4 w-4" />
           </div>
           {!isCollapsed && (
-            <div>
-              <span className="font-bold text-lg text-sidebar-foreground">WMS</span>
-              <p className="text-xs text-sidebar-foreground/70 font-medium">Warehouse Management</p>
-            </div>
+            <span className="font-semibold text-lg">Inventory</span>
           )}
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="p-2">
+      <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -140,13 +137,9 @@ export function AppSidebar() {
                   isActive={location.pathname === "/"}
                   onClick={() => handleNavigation("/")}
                   tooltip="Home"
-                  className="group relative transition-all duration-200 hover:bg-sidebar-accent/80 hover:shadow-md"
                 >
-                  <Home className="h-4 w-4 transition-transform group-hover:scale-110" />
-                  <span className="font-medium">Home</span>
-                  {location.pathname === "/" && (
-                    <div className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
-                  )}
+                  <Home className="h-4 w-4" />
+                  <span>Home</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -168,18 +161,14 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         tooltip={item.title}
                         className={cn(
-                          "w-full group transition-all duration-200 hover:bg-sidebar-accent/80 hover:shadow-md [&[data-state=open]>svg:last-child]:rotate-90",
+                          "w-full [&[data-state=open]>svg:last-child]:rotate-90",
                           isCollapsed ? "justify-center" : "justify-between"
                         )}
                       >
-                        <div className="flex items-center gap-2">
-                          <div className="transition-transform group-hover:scale-110">
-                            {item.icon}
-                          </div>
-                          {!isCollapsed && <span className="font-medium">{item.title}</span>}
-                        </div>
+                        {item.icon}
+                        {!isCollapsed && <span>{item.title}</span>}
                         {!isCollapsed && (
-                          <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 text-sidebar-foreground/50" />
+                          <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200" />
                         )}
                       </SidebarMenuButton>
                     </CollapsibleTrigger>
@@ -215,15 +204,9 @@ export function AppSidebar() {
                     isActive={isActive(item.path)}
                     onClick={() => handleNavigation(item.path)}
                     tooltip={item.title}
-                    className="group transition-all duration-200 hover:bg-sidebar-accent/80 hover:shadow-md"
                   >
-                    <div className="transition-transform group-hover:scale-110">
-                      {item.icon}
-                    </div>
-                    <span className="font-medium">{item.title}</span>
-                    {isActive(item.path) && (
-                      <div className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
-                    )}
+                    {item.icon}
+                    <span>{item.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -232,13 +215,25 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-4 space-y-2 bg-sidebar-accent/30">
-        
+      <SidebarFooter className="border-t p-4 space-y-2">
+        {!isCollapsed && (
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-2"
+            onClick={() => {
+              // Handle onboarding action
+              console.log("Live Guided Onboarding clicked");
+            }}
+          >
+            <PlayCircle className="h-4 w-4" />
+            <span>LIVE GUIDED ONBOARDING</span>
+          </Button>
+        )}
         {isCollapsed && (
           <Button
             variant="ghost"
             size="icon"
-            className="w-full hover:bg-primary/10 hover:text-primary transition-all duration-200"
+            className="w-full"
             onClick={() => {
               // Handle onboarding action
               console.log("Live Guided Onboarding clicked");

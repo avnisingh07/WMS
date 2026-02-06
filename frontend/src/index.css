@@ -117,20 +117,10 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-family: 'Inter', system-ui, sans-serif;
-    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   .font-mono {
     font-family: 'JetBrains Mono', monospace;
-  }
-
-  /* Smooth transitions for theme changes */
-  *,
-  *::before,
-  *::after {
-    transition-property: background-color, border-color, color, fill, stroke;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 150ms;
   }
 }
 
@@ -179,13 +169,12 @@
   }
 
   .stat-card {
-    @apply relative overflow-hidden rounded-xl border border-border/50 bg-card/80 backdrop-blur-sm p-6 transition-all duration-300 shadow-sm;
+    @apply relative overflow-hidden rounded-lg border border-border bg-card p-6 transition-all duration-300;
   }
 
   .stat-card:hover {
-    @apply border-primary/50 shadow-lg;
-    box-shadow: var(--glow-primary), 0 10px 25px -5px hsl(var(--primary) / 0.1);
-    transform: translateY(-2px);
+    @apply border-primary/50;
+    box-shadow: var(--glow-primary);
   }
 
   .stat-card::before {
@@ -194,40 +183,32 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.6), transparent);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-
-  .stat-card:hover::before {
-    opacity: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.5), transparent);
   }
 
   .control-btn {
-    @apply relative px-8 py-4 font-semibold uppercase tracking-wider transition-all duration-200 rounded-lg;
+    @apply relative px-8 py-4 font-semibold uppercase tracking-wider transition-all duration-200;
   }
 
   .control-btn-start {
-    @apply bg-success/20 border-success text-success hover:bg-success hover:text-success-foreground hover:shadow-lg;
+    @apply bg-success/20 border-success text-success hover:bg-success hover:text-success-foreground;
   }
 
   .control-btn-start:hover {
-    box-shadow: var(--glow-success), 0 10px 25px -5px hsl(var(--success) / 0.2);
-    transform: translateY(-1px);
+    box-shadow: var(--glow-success);
   }
 
   .control-btn-stop {
-    @apply bg-destructive/20 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground hover:shadow-lg;
+    @apply bg-destructive/20 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground;
   }
 
   .control-btn-stop:hover {
-    box-shadow: var(--glow-destructive), 0 10px 25px -5px hsl(var(--destructive) / 0.2);
-    transform: translateY(-1px);
+    box-shadow: var(--glow-destructive);
   }
 
   .camera-feed {
-    @apply relative rounded-xl border border-border/50 bg-muted/50 overflow-hidden shadow-lg;
+    @apply relative rounded-lg border border-border bg-muted/50 overflow-hidden;
     aspect-ratio: 16 / 9;
   }
 

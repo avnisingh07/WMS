@@ -138,6 +138,37 @@ const Index = () => {
   };
 
   /* -------------------- MANUAL STATION SELECT -------------------- */
+  const handleStationChange = async (stationId: string) => {
+  setSelectedStation(stationId);
+
+  const task: WMSTaskPayload = {
+    task_id: `T-${Date.now()}`,
+    action: "MOVE",
+    target: { stationId },
+    priority: 1,
+  };
+
+  try {
+    await createTaskInWMS({ ...task, source: "MANUAL" });
+
+    // ✅ UI log (IMMEDIATE, just like QR)
+    setScans((prev) => [
+      {
+        id: crypto.randomUUID(),
+        timestamp: new Date(),
+        type: "DISPATCH",
+        data: stationId,
+      },
+      ...prev,
+    ]);
+
+    setPendingTask(task);
+    setActionStatus("idle");
+  } catch (err) {
+    console.error("Manual task creation failed:", err);
+    setActionStatus("error");
+  }
+};
 
 
   /* -------------------- SEND ACTION -------------------- */
@@ -181,16 +212,7 @@ const Index = () => {
 
   /* -------------------- UI -------------------- */
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
-      <main className="container mx-auto px-4 md:px-6 py-6 md:py-8 space-y-6 md:space-y-8">
-        {/* Page Header */}
-        <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
-            Monitor and manage your warehouse operations in real-time
-          </p>
-        </div>
-
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto px-6 py-8">
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Scans" value={scans.length} icon={<QrCode />} />
@@ -199,22 +221,12 @@ const Index = () => {
             title="System Status"
             value={isScanning ? "Running" : "Stopped"}
             icon={<Activity />}
-            variant={isScanning ? "success" : "default"}
           />
           <StatCard title="Session Uptime" value={uptime} icon={<Clock />} />
-          <StatCard 
-            title="Session Uptime" 
-            value={uptime} 
-            icon={<Clock />}
-            variant={isScanning ? "success" : "default"}
-          />
         </div>
 
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
-        {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2 space-y-6">
             <CameraFeed isScanning={isScanning} lastScan={lastScan} />
           </div>
 
@@ -223,11 +235,11 @@ const Index = () => {
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
             selectedStation={selectedStation}
+            onStationChange={handleStationChange}
             onStart={handleStart}
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
-            scans={scans}
           />
         </div>
 

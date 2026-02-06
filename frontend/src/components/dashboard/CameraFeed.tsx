@@ -1,8 +1,5 @@
 import { Video, Scan, Focus, Send } from "lucide-react";
-import { Video, Scan, Focus, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
 export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
@@ -14,10 +11,6 @@ interface CameraFeedProps {
   };
 }
 
-export const CameraFeed = ({
-  isScanning,
-  lastScan,
-}: CameraFeedProps) => {
 export const CameraFeed = ({
   isScanning,
   lastScan,
@@ -38,8 +31,6 @@ export const CameraFeed = ({
             className={cn(
               "h-2 w-2 rounded-full transition-colors",
               isScanning ? "bg-success animate-pulse" : "bg-muted-foreground"
-              "h-2 w-2 rounded-full transition-colors",
-              isScanning ? "bg-success animate-pulse" : "bg-muted-foreground"
             )}
           />
           <span className="font-mono text-xs text-muted-foreground">
@@ -49,7 +40,7 @@ export const CameraFeed = ({
       </div>
 
       {/* Camera Container */}
-      <div className="camera-feed relative overflow-hidden rounded-xl">
+      <div className="camera-feed relative overflow-hidden rounded-lg">
         {/* ================= MJPEG STREAM (ALWAYS ON) ================= */}
         <img
           src="http://localhost:8000/video_feed"
@@ -65,17 +56,14 @@ export const CameraFeed = ({
         )}
 
         {/* Focus Overlay */}
-        {/* Focus Overlay */}
         {isScanning && (
           <>
             <div className="scan-target absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2" />
-            <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
             <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
           </>
         )}
 
         {/* Timestamp */}
-        <div className="absolute bottom-2 right-3 font-mono text-xs text-muted-foreground">
         <div className="absolute bottom-2 right-3 font-mono text-xs text-muted-foreground">
           {new Date().toLocaleTimeString()}
         </div>

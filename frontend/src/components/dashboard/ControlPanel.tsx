@@ -16,7 +16,6 @@ interface ControlPanelProps {
   onStop: () => void;
   onReset: () => void;
   onSendAction: () => void;
-  scans: any[];
 }
 
 export const ControlPanel = ({
@@ -25,86 +24,17 @@ export const ControlPanel = ({
   actionStatus,
 
   selectedStation,
-
+  onStationChange,
 
   onStart,
   onStop,
   onReset,
   onSendAction,
-  scans
-
 }: ControlPanelProps) => {
-  const [StationID, setStationID] = useState("");
-    const handleSendAction = async (stationId) => {
-   
-    try {
-  
-      console.log("➡️ Sending payload to FMS:", stationId);
-  
-
-      const payload = {
-        task_id: crypto.randomUUID(),
-        action: "MOVE",
-        target: {
-          stationId: stationId,
-        },
-        priority: 1,
-      };
-  
- 
-      await sendActionToFMS(payload);
-  
-    } catch (err) {
-      console.error("Dispatch failed:", err);
-   
-    }
-  };
-useEffect(() => {
-  if (!scans.length) return;
-
-  const latest = scans[scans.length - 1];
-
-  let data;
-
-  if (typeof latest.data === "string") {
-    try {
-      data = JSON.parse(latest.data);
-    } catch {
-      console.warn("Fixing malformed JSON...");
-
-      try {
-        data = Function(`return (${latest.data})`)();
-      } catch {
-        console.error("Unrecoverable payload:", latest.data);
-        return;
-      }
-    }
-  } else {
-    data = latest.data;
-  }
-
-  console.log("Final data:", data.stationId);
-  if (data && data.stationId) {
-    setStationID(data.stationId);
-  }
-
-}, [scans]);
-
   return (
-  
-
     <div className="space-y-4">
       {/* Header */}
-      {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold uppercase tracking-wider">
-          Control Panel
-        </h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground hover:text-foreground"
-        >
         <h2 className="font-semibold uppercase tracking-wider">
           Control Panel
         </h2>
@@ -178,8 +108,8 @@ useEffect(() => {
           </label>
 
           <select
-            value={StationID}
-            onChange={(e) => setStationID(e.target.value)}
+            value={selectedStation ?? ""}
+            onChange={(e) => onStationChange(e.target.value)}
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           >
             <option value="" disabled>
@@ -198,13 +128,12 @@ useEffect(() => {
         </div>
 
         {/* SEND ACTION */}
-        {( console.log("Scans in ControlPanel:", scans), scans.length > 0)}
         <Button
-          onClick={() => handleSendAction(StationID)}
+          onClick={onSendAction}
           disabled={
             fmsStatus !== "online" ||
             actionStatus === "sending" ||
-            (!StationID && actionStatus !== "error")
+            (!selectedStation && actionStatus !== "error")
           }
           className={cn(
             "w-full gap-2",

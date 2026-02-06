@@ -39,31 +39,30 @@ export const ScanLogTable = ({ scans }: ScanLogTableProps) => {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-border/50 bg-card/80 backdrop-blur-sm shadow-lg overflow-hidden">
-        <div className="border-b border-border/50 bg-muted/30 px-6 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <FileText className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-sm uppercase tracking-wider">Scan Log</h3>
-            </div>
-            <span className="font-mono text-xs text-muted-foreground">
-              {scans.length} {scans.length === 1 ? 'entry' : 'entries'}
-            </span>
-          </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <FileText className="h-5 w-5 text-primary" />
+          <h2 className="font-semibold uppercase tracking-wider">Scan Log</h2>
         </div>
+        <span className="font-mono text-xs text-muted-foreground">
+          {scans.length} entries
+        </span>
+      </div>
+
+      <div className="rounded-lg border border-border bg-card">
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent border-b border-border/50">
-              <TableHead className="font-mono text-xs uppercase text-muted-foreground font-semibold">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="font-mono text-xs uppercase text-muted-foreground">
                 <div className="flex items-center gap-2">
                   <Clock className="h-3 w-3" />
                   Timestamp
                 </div>
               </TableHead>
-              <TableHead className="font-mono text-xs uppercase text-muted-foreground font-semibold">
+              <TableHead className="font-mono text-xs uppercase text-muted-foreground">
                 Type
               </TableHead>
-              <TableHead className="font-mono text-xs uppercase text-muted-foreground font-semibold">
+              <TableHead className="font-mono text-xs uppercase text-muted-foreground">
                 Decoded Data
               </TableHead>
             </TableRow>
