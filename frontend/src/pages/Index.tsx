@@ -6,8 +6,12 @@ import {
   stopScanning,
   sendActionToFMS,
   checkFMSHealth,
+  WMSTaskPayload,
+  createTaskInWMS,
 } from "@/lib/api";
+
 import { connectWebSocket } from "@/lib/ws";
+import { buildTaskFromQR } from "@/lib/qrTaskBuilder";
 
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -24,8 +28,11 @@ const Index = () => {
   const [sessionStart, setSessionStart] = useState<Date | null>(null);
   const [uptime, setUptime] = useState("00:00:00");
 
+  const [selectedStation, setSelectedStation] = useState<string | null>(null);
+  const [pendingTask, setPendingTask] = useState<WMSTaskPayload | null>(null);
+
   const [lastScan, setLastScan] =
-    useState<{ type: string; data: string } | undefined>();
+    useState<{ type: ScanEntry["type"]; data: string } | undefined>();
 
   const [actionStatus, setActionStatus] =
     useState<ActionStatus>("idle");
@@ -58,14 +65,13 @@ const Index = () => {
 
   /* -------------------- FMS HEALTH -------------------- */
   useEffect(() => {
-  const interval = setInterval(async () => {
-    const status = await checkFMSHealth();
-    setFmsStatus(status);
-  }, 3000);
+    const interval = setInterval(async () => {
+      const status = await checkFMSHealth();
+      setFmsStatus(status);
+    }, 3000);
 
-  return () => clearInterval(interval);
-}, []);
-
+    return () => clearInterval(interval);
+  }, []);
 
   /* -------------------- WEBSOCKET SCANS -------------------- */
   useEffect(() => {
@@ -83,6 +89,26 @@ const Index = () => {
 
       setScans((prev) => [scan, ...prev]);
       setLastScan({ type: scan.type, data: scan.data });
+
+      // QR → create task + DB log
+      if (scan.type === "QR") {
+        const task = buildTaskFromQR(scan.data);
+        if (!task) return;
+
+        // ✅ async work isolated correctly
+        (async () => {
+          try {
+            await createTaskInWMS({ ...task, source: "QR" });
+
+            setPendingTask(task);
+            setSelectedStation(task.target.stationId);
+            setActionStatus("idle");
+          } catch (err) {
+            console.error("QR task creation failed:", err);
+            setActionStatus("error");
+          }
+        })();
+      }
     });
 
     return () => ws.close();
@@ -106,28 +132,80 @@ const Index = () => {
     setSessionStart(null);
     setUptime("00:00:00");
     setLastScan(undefined);
+
+    setPendingTask(null);
+    setSelectedStation(null);
     setActionStatus("idle");
   };
 
-  const handleSendAction = async () => {
-  if (!lastScan) return;
+  /* -------------------- MANUAL STATION SELECT -------------------- */
+  const handleStationChange = async (stationId: string) => {
+  setSelectedStation(stationId);
+
+  const task: WMSTaskPayload = {
+    task_id: `T-${Date.now()}`,
+    action: "MOVE",
+    target: { stationId },
+    priority: 1,
+  };
 
   try {
+    await createTaskInWMS({ ...task, source: "MANUAL" });
+
+    // ✅ UI log (IMMEDIATE, just like QR)
+    setScans((prev) => [
+      {
+        id: crypto.randomUUID(),
+        timestamp: new Date(),
+        type: "DISPATCH",
+        data: stationId,
+      },
+      ...prev,
+    ]);
+
+    setPendingTask(task);
+    setActionStatus("idle");
+  } catch (err) {
+    console.error("Manual task creation failed:", err);
+    setActionStatus("error");
+  }
+};
+
+
+  /* -------------------- SEND ACTION -------------------- */
+  const handleSendAction = async () => {
+  if (!pendingTask) {
+    console.warn("No task to send");
+    return;
+  }
+
+  try {
+    // 🔴 RESET STATE FIRST
     setActionStatus("sending");
 
-    // Example parsing logic (demo-level)
-    const taskPayload = {
-      task_id: `T-${Date.now()}`,
-      action: "MOVE_TO",
-      target: lastScan.data, // 🔥 USE QR DATA HERE
-      priority: 2,
-    };
+    console.log("➡️ Sending payload to FMS:", pendingTask);
 
-    await sendActionToFMS(taskPayload);
+    await sendActionToFMS(pendingTask);
+
+    setScans((prev) => [
+      {
+        id: crypto.randomUUID(),
+        timestamp: new Date(),
+        type: "DISPATCH",
+        data: pendingTask.target.stationId,
+      },
+      ...prev,
+    ]);
 
     setActionStatus("sent");
-  } catch (e) {
-    console.error("Send action failed", e);
+
+    setTimeout(() => {
+      setPendingTask(null);
+      setSelectedStation(null);
+      setActionStatus("idle");
+    }, 1500);
+  } catch (err) {
+    console.error("Dispatch failed:", err);
     setActionStatus("error");
   }
 };
@@ -152,16 +230,15 @@ const Index = () => {
 
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <CameraFeed
-              isScanning={isScanning}
-              lastScan={lastScan}
-            />
+            <CameraFeed isScanning={isScanning} lastScan={lastScan} />
           </div>
 
           <ControlPanel
             isScanning={isScanning}
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
+            selectedStation={selectedStation}
+            onStationChange={handleStationChange}
             onStart={handleStart}
             onStop={handleStop}
             onReset={handleReset}

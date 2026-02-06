@@ -1,4 +1,4 @@
-import { FileText, QrCode, Barcode, Clock } from "lucide-react";
+import { FileText, QrCode, Barcode, Send, Clock } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -10,12 +10,18 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
+export type LogType =
+  | "QR"
+  | "BARCODE"
+  | "DISPATCH";
+
 export interface ScanEntry {
   id: string;
   timestamp: Date;
-  type: "QR" | "BARCODE";
+  type: LogType;
   data: string;
 }
+
 
 interface ScanLogTableProps {
   scans: ScanEntry[];
@@ -88,18 +94,17 @@ export const ScanLogTable = ({ scans }: ScanLogTableProps) => {
                       variant="outline"
                       className={cn(
                         "gap-1 font-mono text-xs",
-                        scan.type === "QR"
-                          ? "border-primary/50 text-primary"
-                          : "border-warning/50 text-warning"
+                        scan.type === "QR" && "border-primary/50 text-primary",
+                        scan.type === "BARCODE" && "border-warning/50 text-warning",
+                        scan.type === "DISPATCH" && "border-success/50 text-success"
                       )}
                     >
-                      {scan.type === "QR" ? (
-                        <QrCode className="h-3 w-3" />
-                      ) : (
-                        <Barcode className="h-3 w-3" />
-                      )}
+                      {scan.type === "QR" && <QrCode className="h-3 w-3" />}
+                      {scan.type === "BARCODE" && <Barcode className="h-3 w-3" />}
+                      {scan.type === "DISPATCH" && <Send className="h-3 w-3" />}
                       {scan.type}
                     </Badge>
+
                   </TableCell>
                   <TableCell className="max-w-xs truncate font-mono text-sm">
                     {scan.data}

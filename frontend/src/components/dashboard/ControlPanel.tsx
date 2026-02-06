@@ -8,6 +8,10 @@ interface ControlPanelProps {
   isScanning: boolean;
   fmsStatus: "online" | "offline";
   actionStatus: ActionStatus;
+
+  selectedStation: string | null;
+  onStationChange: (stationId: string) => void;
+
   onStart: () => void;
   onStop: () => void;
   onReset: () => void;
@@ -18,6 +22,10 @@ export const ControlPanel = ({
   isScanning,
   fmsStatus,
   actionStatus,
+
+  selectedStation,
+  onStationChange,
+
   onStart,
   onStop,
   onReset,
@@ -40,7 +48,8 @@ export const ControlPanel = ({
       </div>
 
       {/* Panel Body */}
-      <div className="rounded-lg border border-border bg-card p-6 space-y-6">
+      <div className="rounded-lg border border-border bg-card p-6 space-y-6 overflow-visible relative">
+
         {/* Start / Stop / Reset */}
         <div className="flex flex-col gap-4 sm:flex-row">
           <Button
@@ -92,10 +101,40 @@ export const ControlPanel = ({
           </span>
         </div>
 
-        {/* SEND ACTION (STABLE POSITION) */}
+        {/* STATION SELECTOR */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Target Station
+          </label>
+
+          <select
+            value={selectedStation ?? ""}
+            onChange={(e) => onStationChange(e.target.value)}
+            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          >
+            <option value="" disabled>
+              Select Station
+            </option>
+
+            {Array.from({ length: 10 }, (_, i) => {
+              const stationId = `ST${String(i + 1).padStart(2, "0")}`;
+              return (
+                <option key={stationId} value={stationId}>
+                  {stationId}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        {/* SEND ACTION */}
         <Button
           onClick={onSendAction}
-          disabled={fmsStatus !== "online" || actionStatus === "sending"}
+          disabled={
+            fmsStatus !== "online" ||
+            actionStatus === "sending" ||
+            (!selectedStation && actionStatus !== "error")
+          }
           className={cn(
             "w-full gap-2",
             actionStatus === "sent" && "bg-success text-black",
