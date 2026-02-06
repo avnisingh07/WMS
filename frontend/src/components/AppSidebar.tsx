@@ -216,19 +216,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4 space-y-2">
-        {!isCollapsed && (
-          <Button
-            variant="outline"
-            className="w-full justify-start gap-2"
-            onClick={() => {
-              // Handle onboarding action
-              console.log("Live Guided Onboarding clicked");
-            }}
-          >
-            <PlayCircle className="h-4 w-4" />
-            <span>LIVE GUIDED ONBOARDING</span>
-          </Button>
-        )}
+       <p>Kalyani Corp</p>
         {isCollapsed && (
           <Button
             variant="ghost"

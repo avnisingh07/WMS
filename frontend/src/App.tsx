@@ -8,6 +8,7 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { AppSidebar } from "@/components/AppSidebar";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
+import { DashboardHeader } from "./components/dashboard/DashboardHeader";
 
 const queryClient = new QueryClient();
 
@@ -21,9 +22,9 @@ const App = () => (
           <SidebarProvider>
             <AppSidebar />
             <SidebarInset>
-              <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+             <DashboardHeader>
                 <SidebarTrigger className="-ml-1" />
-              </header>
+            </DashboardHeader>
               <Routes>
                 <Route path="/" element={<Index />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

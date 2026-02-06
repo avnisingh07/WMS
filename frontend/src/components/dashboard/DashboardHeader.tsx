@@ -1,8 +1,13 @@
+import type { ReactNode } from "react";
 import { Warehouse, Bell, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-export const DashboardHeader = () => {
+type DashboardHeaderProps = {
+  children?: ReactNode;
+};
+
+export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
   return (
     <header className="border-b border-border bg-card/50 backdrop-blur-sm">
       <div className="container mx-auto flex items-center justify-between px-6 py-4">
@@ -21,6 +26,7 @@ export const DashboardHeader = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {children}
           <ThemeToggle />
           <Button
             variant="ghost"
