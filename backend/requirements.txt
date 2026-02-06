@@ -164,3 +164,4 @@ urdfdom-py==1.2.1
 vision-msgs==4.1.1
 visualization-msgs==4.9.0
 xacro==2.0.13
+requests

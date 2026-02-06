@@ -1,230 +1,131 @@
-#  VisionHub – Warehouse Vision Management System
+VisionHub – Warehouse Vision Management System (WMS)
 
-> A real-time warehouse vision system integrating computer vision, live camera streaming, and intelligent code detection with a modern monitoring dashboard.
+VisionHub is a real-time warehouse vision system that integrates computer vision, live camera streaming, barcode/QR detection, and a modern web dashboard.
 
-<div align="center">
+The system simulates an industry-grade vision layer used in warehouse automation and robotic fleet management systems.
 
-![Status](https://img.shields.io/badge/status-stable%20MVP-success)
-![Python](https://img.shields.io/badge/python-3.10-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-latest-009688)
-![React](https://img.shields.io/badge/React-TypeScript-61dafb)
+🚀 Features
+Backend (FastAPI + OpenCV)
 
-</div>
+Live camera feed via MJPEG streaming
 
----
+Real-time QR code & barcode detection
 
-##  Overview
+Visual overlay on detected codes
 
-VisionHub demonstrates production-grade architectural principles for vision subsystems used in industrial automation, robotics-assisted warehouses, and smart logistics platforms. The system provides real-time scanning capabilities with configurable business rules and comprehensive monitoring.
+Task/action triggering logic
 
----
+WebSocket-based live scan updates
 
-##  Key Features
+REST APIs for system control
 
-### Backend Capabilities
-- 🎥 Live camera capture and processing
-- 🔍 Real-time QR and barcode detection
-- 📊 Bounding box overlays on detected codes
-- ⚙️ Configurable rule-based action handling
-- 🌐 MJPEG video streaming over HTTP
-- 🔌 WebSocket-based real-time event broadcasting
-- 🛠️ RESTful APIs for system control
-- 🏗️ Clean layered architecture
+Clean modular architecture (sensor, vision, logic layers)
 
-### Frontend Capabilities
-- 📺 Live video feed display
-- 🎮 Intuitive scanning controls (start, stop, reset)
-- 📝 Real-time scan log with WebSocket updates
-- ⏱️ Session uptime tracking
-- 🔢 Unique code counting
-- 🖥️ Industrial-style monitoring dashboard
+Frontend (React + Vite + Tailwind)
 
----
+Live camera feed visualization
 
-##  System Architecture
+Start / Stop / Reset scanning controls
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                      UI Layer                           │
-│          Dashboard • Video Stream • Controls            │
-└─────────────────────────────────────────────────────────┘
-                            ↕
-┌─────────────────────────────────────────────────────────┐
-│                     API Layer                           │
-│      REST Endpoints • WebSocket • MJPEG Streaming       │
-└─────────────────────────────────────────────────────────┘
-                            ↕
-┌─────────────────────────────────────────────────────────┐
-│                    Logic Layer                          │
-│       Scan Filtering • Rule Mapping • Actions           │
-└─────────────────────────────────────────────────────────┘
-                            ↕
-┌─────────────────────────────────────────────────────────┐
-│                   Vision Layer                          │
-│    Detection • Decoding • Frame Annotation              │
-└─────────────────────────────────────────────────────────┘
-                            ↕
-┌─────────────────────────────────────────────────────────┐
-│                   Sensor Layer                          │
-│              Camera Interface • Acquisition             │
-└─────────────────────────────────────────────────────────┘
-```
+Real-time scan log updates (WebSocket)
 
----
+Session uptime tracking
 
-##  Technology Stack
+Unique code counting
 
-### Backend
-- **Python 3.10** – Core runtime
-- **FastAPI** – High-performance web framework
-- **OpenCV** – Computer vision processing
-- **Pyzbar** – Barcode/QR decoding
-- **Uvicorn** – ASGI server
-- **WebSockets** – Real-time communication
+Industrial-style dashboard UI
 
-### Frontend
-- **React** with TypeScript
-- **Vite** – Build tool
-- **Tailwind CSS** – Styling
-- **shadcn/ui** – Component library
-- **WebSocket API** – Live updates
+🧠 System Architecture
+Camera
+  ↓
+OpenCV Frame Capture
+  ↓
+Barcode / QR Detection
+  ↓
+Business Logic (Script Handler)
+  ↓
+┌───────────────┬────────────────┐
+│ MJPEG Stream  │ WebSocket Push │
+│ (Video Feed)  │ (Scan Events)  │
+└───────────────┴────────────────┘
+          ↓
+      React Dashboard
 
----
+🛠 Tech Stack
+Backend
 
-##  Repository Structure
+Python 3.10
 
-```
-WMS/
-├── backend/
-│   ├── src/
-│   │   ├── api/
-│   │   │   └── server.py
-│   │   ├── vision/
-│   │   │   ├── camera_handler.py
-│   │   │   ├── barcode_reader.py
-│   │   │   └── display_manager.py
-│   │   └── core/
-│   │       ├── script_handler.py
-│   │       └── barcode_config.json
-│   ├── requirements.txt
-│   └── wms_venv/
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── lib/
-│   │   └── pages/
-│   ├── package.json
-│   ├── node_modules/
-│   └── vite.config.ts
-│
-├── .gitignore
-└── README.md
-```
+FastAPI
 
----
+OpenCV
 
-##  Quick Start
+Pyzbar
 
-### Backend Setup
+WebSockets
 
-```bash
+Uvicorn
+
+Frontend
+
+React (TypeScript)
+
+Vite
+
+Tailwind CSS
+
+shadcn/ui
+
+WebSocket API
+
+Lucide Icons
+
+⚙️ How to Run Locally
+Backend
 cd backend
 python3 -m venv wms_venv
-source wms_venv/bin/activate  # On Windows: wms_venv\Scripts\activate
+source wms_venv/bin/activate
 pip install -r requirements.txt
 uvicorn src.api.server:app --reload --host 0.0.0.0 --port 8000
-```
 
-**Backend URL:** http://localhost:8000
-
-### Frontend Setup
-
-```bash
+Frontend
 cd frontend
 npm install
 npm run dev
-```
-
-**Frontend URL:** http://localhost:8080
-
----
-
-##  Runtime Functionality
-
-- ✅ Live camera feed streamed to browser
-- ✅ Continuous QR and barcode detection
-- ✅ Real-time UI updates via WebSockets
-- ✅ Session statistics tracking
-- ✅ Visual overlays on detected items
-- ✅ Rule-based action logging
-
----
-
-##  Design Principles
-
-| Principle | Implementation |
-|-----------|----------------|
-| **Stateless APIs** | RESTful endpoints for all control operations |
-| **Event-Driven** | WebSocket architecture for low-latency updates |
-| **Modular Pipeline** | Extensible vision components for easy upgrades |
-| **Scalable Frontend** | Component-based design for additional modules |
-| **Separation of Concerns** | Clear boundaries across architectural layers |
-
----
-
-##  Future Extensions
-
-- [ ] Persistent storage (PostgreSQL/MongoDB)
-- [ ] Multi-camera support
-- [ ] ROS 2 integration for robotic systems
-- [ ] MQTT/Kafka event streaming
-- [ ] Role-based access control (RBAC)
-- [ ] Docker containerization
-- [ ] Cloud deployment (AWS/Azure)
-- [ ] Advanced analytics dashboard
-- [ ] Mobile app companion
-
----
-
-##  Intended Use
-
-This project serves as:
-
-- **Portfolio Demonstration** – Showcasing industrial computer vision expertise
-- **Prototyping Platform** – WMS vision module development
-- **Learning Resource** – Academic and professional skill development
-- **Technical Reference** – Internal demos and architecture reviews
-
----
-
-## 👤 Author
-
-**Avni Singh**  
-*AI/ML Intern – Robotics and Automation*
-
-**Focus Areas:** Computer Vision • Robotics Systems • Industrial AI • Automation Software
-
----
-
-## 📄 License
-
-This project is provided for learning, experimentation, and demonstration purposes.
-
----
-
-## 📊 Project Status
-
-**Stable MVP** ✅
-
-- Functional vision pipeline
-- Real-time backend–frontend integration
-- Live monitoring dashboard
-- Production-ready architecture
-
----
-
-<div align="center">
 
 
-</div>
+Frontend runs on:
+👉 http://localhost:8080
+
+Backend runs on:
+👉 http://localhost:8000
+
+📸 Live Capabilities
+
+System camera feed
+
+Live QR / barcode decoding
+
+Instant UI updates via WebSocket
+
+Real-time warehouse-style monitoring
+
+🔮 Future Improvements
+
+Database integration (PostgreSQL / MongoDB)
+
+Multi-camera support
+
+ROS / Robot integration
+
+MQTT event streaming
+
+User authentication & roles
+
+Cloud deployment (Docker + AWS/Azure)
+
+👤 Author
+
+Avni Singh
+AI/ML Intern – Robotics & Automation
+Focus areas: Computer Vision, Robotics, Industrial AI Systems
