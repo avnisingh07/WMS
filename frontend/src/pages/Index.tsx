@@ -235,11 +235,11 @@ const Index = () => {
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
             selectedStation={selectedStation}
-            onStationChange={handleStationChange}
             onStart={handleStart}
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
+            scans={scans}
           />
         </div>
 
