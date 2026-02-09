@@ -34,12 +34,12 @@ export const ControlPanel = ({
   scans
  
 }: ControlPanelProps) => {
-  const [StationID, setStationID] = useState("");
+  const [StationID, setStationID] = useState<string>("");
     const handleSendAction = async (stationId) => {
    
     try {
   
-      console.log("➡️ Sending payload to FMS:", stationId);
+      console.log("Sending payload to FMS:", stationId);
   
  
       const payload = {

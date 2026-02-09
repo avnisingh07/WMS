@@ -1,5 +1,7 @@
-import { Video, Scan, Focus, Send } from "lucide-react";
+import { Video, Scan, Focus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
+import jsQR from "jsqr";
 
 export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
@@ -9,62 +11,186 @@ interface CameraFeedProps {
     type: string;
     data: string;
   };
+  onScanResult?: (data: string) => void;
 }
 
 export const CameraFeed = ({
   isScanning,
   lastScan,
+  onScanResult,
 }: CameraFeedProps) => {
-  return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Video className="h-5 w-5 text-primary" />
-          <h2 className="font-semibold uppercase tracking-wider">
-            Live Camera Feed
-          </h2>
-        </div>
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationRef = useRef<number>();
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const lastScannedRef = useRef<string>(""); // Prevent duplicate scans
 
-        <div className="flex items-center gap-2">
-          <div
-            className={cn(
-              "h-2 w-2 rounded-full transition-colors",
-              isScanning ? "bg-success animate-pulse" : "bg-muted-foreground"
-            )}
-          />
-          <span className="font-mono text-xs text-muted-foreground">
-            {isScanning ? "SCANNING" : "STANDBY"}
-          </span>
+  // Initialize camera
+  useEffect(() => {
+    const initCamera = async () => {
+      try {
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { 
+            facingMode: "environment", // Use back camera on mobile
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+        });
+        setStream(mediaStream);
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      } catch (error) {
+        console.error("Error accessing camera:", error);
+        alert("Camera access denied. Please allow camera permissions.");
+      }
+    };
+
+    initCamera();
+
+    return () => {
+      // Cleanup
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, []);
+
+  // QR Code scanning logic
+  useEffect(() => {
+    if (!isScanning || !videoRef.current || !canvasRef.current) {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+      return;
+    }
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+
+    const scanQRCode = () => {
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: "dontInvert",
+          });
+
+          if (code && code.data !== lastScannedRef.current) {
+            console.log("QR Code detected:", code.data);
+            lastScannedRef.current = code.data;
+
+            onScanResult?.(code.data);
+            
+            // Reset after 2 seconds to allow rescanning
+            setTimeout(() => {
+              lastScannedRef.current = "";
+            }, 2000);
+          }
+        }
+      }
+
+      animationRef.current = requestAnimationFrame(scanQRCode);
+    };
+
+    scanQRCode();
+
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [isScanning, onScanResult]);
+
+  return (
+    <div className="relative w-full aspect-video bg-gray-900 rounded-lg overflow-hidden">
+      {/* Header */}
+      <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4 bg-gradient-to-b from-black/50 to-transparent">
+        <div className="flex items-center gap-2 text-white">
+          <Video className="w-5 h-5" />
+          <span className="font-medium">Live Camera Feed</span>
+        </div>
+        <div
+          className={cn(
+            "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold",
+            isScanning
+              ? "bg-red-500 text-white animate-pulse"
+              : "bg-gray-700 text-gray-300"
+          )}
+        >
+          <Scan className="w-3 h-3" />
+          {isScanning ? "SCANNING" : "STANDBY"}
         </div>
       </div>
 
       {/* Camera Container */}
-      <div className="camera-feed relative overflow-hidden rounded-lg">
-        {/* ================= MJPEG STREAM (ALWAYS ON) ================= */}
-        <img
-          src="http://localhost:8000/video_feed"
-          alt="Live camera feed"
-          className="absolute inset-0 h-full w-full object-cover"
+      <div className="relative w-full h-full">
+        {/* Video element for camera stream */}
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="w-full h-full object-cover"
         />
+
+        {/* Hidden canvas for QR scanning */}
+        <canvas ref={canvasRef} className="hidden" />
 
         {/* Idle overlay (camera ON but scanning OFF) */}
         {!isScanning && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm text-white">
-            Camera idle
+          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+            <p className="text-white/60 text-sm">Camera idle</p>
           </div>
         )}
 
         {/* Focus Overlay */}
         {isScanning && (
-          <>
-            <div className="scan-target absolute left-1/2 top-1/2 h-32 w-32 -translate-x-1/2 -translate-y-1/2" />
-            <Focus className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-primary opacity-50" />
-          </>
+          <div className="absolute inset-0 pointer-events-none">
+            {/* Corner brackets */}
+            <div className="absolute top-1/4 left-1/4 w-1/2 h-1/2">
+              {/* Top-left */}
+              <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-blue-500" />
+              {/* Top-right */}
+              <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-blue-500" />
+              {/* Bottom-left */}
+              <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-blue-500" />
+              {/* Bottom-right */}
+              <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-blue-500" />
+            </div>
+
+            {/* Scanning line animation */}
+            <div className="absolute top-1/4 left-1/4 w-1/2 h-1/2 overflow-hidden">
+              <div className="w-full h-0.5 bg-blue-500 animate-scan" />
+            </div>
+          </div>
+        )}
+
+        {/* Last scan result overlay */}
+        {lastScan && (
+          <div className="absolute bottom-20 left-4 right-4 bg-green-500/90 text-white p-3 rounded-lg animate-in slide-in-from-bottom">
+            <div className="flex items-start gap-2">
+              <Focus className="w-5 h-5 mt-0.5 flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold uppercase">
+                  {lastScan.type}
+                </p>
+                <p className="text-sm font-mono break-all">{lastScan.data}</p>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Timestamp */}
-        <div className="absolute bottom-2 right-3 font-mono text-xs text-muted-foreground">
+        <div className="absolute bottom-4 left-4 bg-black/50 text-white px-3 py-1 rounded text-xs font-mono">
           {new Date().toLocaleTimeString()}
         </div>
       </div>

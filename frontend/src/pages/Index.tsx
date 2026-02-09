@@ -2,15 +2,12 @@ import { useState, useEffect, useCallback } from "react";
 import { QrCode, Fingerprint, Activity, Clock } from "lucide-react";
 
 import {
-  startScanning,
-  stopScanning,
   sendActionToFMS,
   checkFMSHealth,
   WMSTaskPayload,
   createTaskInWMS,
 } from "@/lib/api";
 
-import { connectWebSocket } from "@/lib/ws";
 import { buildTaskFromQR } from "@/lib/qrTaskBuilder";
 
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -72,56 +69,45 @@ const Index = () => {
     return () => clearInterval(interval);
   }, []);
 
-  /* -------------------- WEBSOCKET SCANS -------------------- */
-  useEffect(() => {
-    if (!isScanning) return;
-
-    const ws = connectWebSocket((msg) => {
-      if (msg.event !== "scan") return;
-
+  /* -------------------- LOCAL QR SCANS -------------------- */
+  const handleLocalScan = useCallback(
+    (data: string) => {
       const scan: ScanEntry = {
         id: crypto.randomUUID(),
-        timestamp: new Date(msg.data.timestamp * 1000),
-        type: msg.data.type,
-        data: msg.data.data,
+        timestamp: new Date(),
+        type: "QR",
+        data,
       };
 
       setScans((prev) => [scan, ...prev]);
       setLastScan({ type: scan.type, data: scan.data });
 
-      // QR → create task + DB log
-      if (scan.type === "QR") {
-        const task = buildTaskFromQR(scan.data);
-        if (!task) return;
+      const task = buildTaskFromQR(data);
+      if (!task) return;
 
-        // ✅ async work isolated correctly
-        (async () => {
-          try {
-            await createTaskInWMS({ ...task, source: "QR" });
+      (async () => {
+        try {
+          await createTaskInWMS({ ...task, source: "QR" });
 
-            setPendingTask(task);
-            setSelectedStation(task.target.stationId);
-            setActionStatus("idle");
-          } catch (err) {
-            console.error("QR task creation failed:", err);
-            setActionStatus("error");
-          }
-        })();
-      }
-    });
-
-    return () => ws.close();
-  }, [isScanning]);
+          setPendingTask(task);
+          setSelectedStation(task.target.stationId);
+          setActionStatus("idle");
+        } catch (err) {
+          console.error("QR task creation failed:", err);
+          setActionStatus("error");
+        }
+      })();
+    },
+    [createTaskInWMS, buildTaskFromQR]
+  );
 
   /* -------------------- CONTROLS -------------------- */
   const handleStart = async () => {
-    await startScanning();
     setIsScanning(true);
     setSessionStart(new Date());
   };
 
   const handleStop = async () => {
-    await stopScanning();
     setIsScanning(false);
   };
 
@@ -227,7 +213,11 @@ const Index = () => {
 
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <CameraFeed isScanning={isScanning} lastScan={lastScan} />
+            <CameraFeed
+              isScanning={isScanning}
+              lastScan={lastScan}
+              onScanResult={handleLocalScan}
+            />
           </div>
 
           <ControlPanel
