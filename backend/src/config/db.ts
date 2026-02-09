@@ -4,9 +4,9 @@ import { config } from "dotenv";
 config();
 
 export const wmsDbPool = new Pool({
-  host: "localhost",
-  port: 5432,
+  host: process.env.HOST || "localhost",
+  port: process.env.PORT || 5432,
   user: "wms_user",
-  password: process.env.DB_PASSWORD,
+  password: process.env.DB_PASSWORD ,
   database: "wms_db",
 });

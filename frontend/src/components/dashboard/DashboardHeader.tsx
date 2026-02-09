@@ -17,7 +17,7 @@ export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
           </div>
           <div>
             <h1 className="text-lg font-bold uppercase tracking-wider">
-              Vision<span className="text-primary">Hub</span>
+              <span className="text-primary">Hub</span>
             </h1>
             <p className="font-mono text-xs text-muted-foreground">
               Warehouse Management System
