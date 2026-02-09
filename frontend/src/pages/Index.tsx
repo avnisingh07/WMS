@@ -199,7 +199,7 @@ const Index = () => {
   /* -------------------- UI -------------------- */
   return (
     <div className="min-h-screen bg-background">
-      <main className="container mx-auto px-6 py-8">
+      <main className="w-full px-6 py-8">
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Scans" value={scans.length} icon={<QrCode />} />
           <StatCard title="Unique Codes" value={uniqueCodes} icon={<Fingerprint />} />

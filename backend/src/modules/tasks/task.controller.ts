@@ -1,7 +1,8 @@
-import { Request, Response } from "express";
+import { Request, response, Response } from "express";
 import { createTask } from "./task.service";
 import { updateTaskStatus } from "./task.repository";
 import { createActionLog } from "../logs/log.repository";
+import { saveResponseToDB } from "../../models/response.model";
 
 export async function createTaskHandler(req: Request, res: Response) {
   try {
@@ -50,5 +51,52 @@ export async function markTaskAcceptedHandler(req: Request, res: Response) {
     res.json({ status: "ok" });
   } catch (err) {
     res.status(500).json({ message: "Failed to update task status" });
+  }
+}
+
+export async function saveResponse(req: Request, res: Response) {
+  try {
+    console.log("\n=== SAVE RESPONSE ENDPOINT HIT ===");
+    console.log("Full request body:", req.body);
+    
+    const data = req.body.response;
+    console.log("Extracted response data:", data);
+    
+    if (!data) {
+      console.error("ERROR: No response data provided");
+      return res.status(400).json({ message: "No response data provided" });
+    }
+    
+    // Validate required fields
+    const requiredFields = ['task_id', 'station', 'robotName', 'robotId', 'status'];
+    const missingFields = requiredFields.filter(field => !data[field]);
+    
+    if (missingFields.length > 0) {
+      console.error("ERROR: Missing required fields:", missingFields);
+      console.error("Received data:", data);
+      return res.status(400).json({ 
+        message: `Missing required fields: ${missingFields.join(', ')}`,
+        received: data
+      });
+    }
+    
+    console.log("All validations passed, saving to DB...");
+    const response = await saveResponseToDB(data);
+    console.log("Save successful, returning response");
+    
+    res.json({ 
+      status: "ok", 
+      message: "Response saved successfully",
+      data: response 
+    });
+  } catch (err: any) {
+    console.error("\n=== ERROR IN SAVE RESPONSE ===");
+    console.error("Error message:", err.message);
+    console.error("Error stack:", err.stack);
+    res.status(500).json({ 
+      message: "Failed to save response to DB", 
+      error: err.message,
+      details: err.code
+    });
   }
 }
