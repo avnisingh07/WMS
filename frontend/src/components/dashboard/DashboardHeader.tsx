@@ -10,7 +10,7 @@ type DashboardHeaderProps = {
 export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
   return (
     <header className="border-b border-border bg-card/50 backdrop-blur-sm">
-      <div className="container mx-auto flex items-center justify-between px-6 py-4">
+      <div className="flex w-full items-center justify-between px-6 py-4">
         <div className="flex items-center gap-4">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
             <Warehouse className="h-5 w-5 text-primary" />

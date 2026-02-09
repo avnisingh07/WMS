@@ -1,7 +1,8 @@
-import { Video, Scan, Focus } from "lucide-react";
+import { Video, Scan, Focus, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { Switch } from "@/components/ui/switch";
 
 export type ActionStatus = "idle" | "ready" | "sending" | "sent";
 
@@ -22,46 +23,58 @@ export const CameraFeed = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>();
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const lastScannedRef = useRef<string>(""); // Prevent duplicate scans
+  const [isCameraOn, setIsCameraOn] = useState(true);
 
-  // Initialize camera
-  useEffect(() => {
-    const initCamera = async () => {
-      try {
-        const mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { 
-            facingMode: "environment", // Use back camera on mobile
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
-        });
-        setStream(mediaStream);
-        if (videoRef.current) {
-          videoRef.current.srcObject = mediaStream;
-        }
-      } catch (error) {
-        console.error("Error accessing camera:", error);
-        alert("Camera access denied. Please allow camera permissions.");
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current);
+    }
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "environment", // Use back camera on mobile
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      streamRef.current = mediaStream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = mediaStream;
       }
-    };
+    } catch (error) {
+      console.error("Error accessing camera:", error);
+      alert("Camera access denied. Please allow camera permissions.");
+    }
+  }, []);
 
-    initCamera();
+  // Initialize / teardown camera on toggle
+  useEffect(() => {
+    if (isCameraOn) {
+      startCamera();
+    } else {
+      stopCamera();
+    }
 
     return () => {
-      // Cleanup
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-      }
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
+      stopCamera();
     };
-  }, []);
+  }, [isCameraOn, startCamera, stopCamera]);
 
   // QR Code scanning logic
   useEffect(() => {
-    if (!isScanning || !videoRef.current || !canvasRef.current) {
+    if (!isScanning || !isCameraOn || !videoRef.current || !canvasRef.current) {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
@@ -108,7 +121,7 @@ export const CameraFeed = ({
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [isScanning, onScanResult]);
+  }, [isScanning, isCameraOn, onScanResult]);
 
   return (
     <div className="relative w-full aspect-video bg-gray-900 rounded-lg overflow-hidden">
@@ -118,16 +131,29 @@ export const CameraFeed = ({
           <Video className="w-5 h-5" />
           <span className="font-medium">Live Camera Feed</span>
         </div>
-        <div
-          className={cn(
-            "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold",
-            isScanning
-              ? "bg-red-500 text-white animate-pulse"
-              : "bg-gray-700 text-gray-300"
-          )}
-        >
-          <Scan className="w-3 h-3" />
-          {isScanning ? "SCANNING" : "STANDBY"}
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold",
+              !isCameraOn
+                ? "bg-gray-800 text-gray-400"
+                : isScanning
+                ? "bg-red-500 text-white animate-pulse"
+                : "bg-gray-700 text-gray-300"
+            )}
+          >
+            <Scan className="w-3 h-3" />
+            {!isCameraOn ? "CAMERA OFF" : isScanning ? "SCANNING" : "STANDBY"}
+          </div>
+          <div className="flex items-center gap-2 text-white">
+            <Camera className="w-4 h-4" />
+            <span className="text-xs font-medium">Shutter</span>
+            <Switch
+              checked={isCameraOn}
+              onCheckedChange={setIsCameraOn}
+              aria-label="Toggle camera shutter"
+            />
+          </div>
         </div>
       </div>
 
@@ -146,9 +172,16 @@ export const CameraFeed = ({
         <canvas ref={canvasRef} className="hidden" />
 
         {/* Idle overlay (camera ON but scanning OFF) */}
-        {!isScanning && (
+        {isCameraOn && !isScanning && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/40">
             <p className="text-white/60 text-sm">Camera idle</p>
+          </div>
+        )}
+
+        {/* Camera OFF overlay */}
+        {!isCameraOn && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/70">
+            <p className="text-white/70 text-sm">Camera off</p>
           </div>
         )}
 
