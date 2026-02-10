@@ -9,6 +9,8 @@ import Inventory from "./pages/Inventory"
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { AppLayout } from "./components/AppLayout"; // adjust path if needed
+import { MonitoringPage } from "@/modules/monitoring";
+
 
 const queryClient = new QueryClient();
 

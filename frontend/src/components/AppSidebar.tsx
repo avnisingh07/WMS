@@ -7,6 +7,7 @@ import {
   ShoppingBag,
   FileText,
   FileBarChart,
+  Activity,
   Monitor,
 } from "lucide-react";
 
@@ -71,6 +72,11 @@ const navItems: NavItem[] = [
     title: "Documents",
     icon: <FileText className="h-5 w-5" />,
     path: "/documents",
+  },
+  {
+    title: "Monitoring",
+    icon: <Activity className="h-4 w-4" />,
+    path: "/monitoring",
   },
 ];
 
