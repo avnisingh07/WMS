@@ -199,8 +199,6 @@ const Index = () => {
     setActionStatus("sent");
 
     setTimeout(() => {
-      setPendingTask(null);
-      setSelectedStation(null);
       setActionStatus("idle");
     }, 1500);
   } catch (err) {

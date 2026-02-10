@@ -15,7 +15,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
-import { sendActionToFMS } from "@/lib/api";
 
 export type ActionStatus = "idle" | "sending" | "sent" | "error";
 
@@ -56,52 +55,6 @@ export const ControlPanel = ({
 }: ControlPanelProps) => {
   const [StationID, setStationID] = useState<string>("");
 
-  const handleSendAction = async (stationId: string) => {
-    try {
-      console.log("Sending payload to FMS:", stationId);
-      const taskId = crypto.randomUUID();
-      const payload = {
-        task_id: taskId,
-        action: "MOVE",
-        target: {
-          stationId: stationId,
-        },
-        priority: 1,
-      };
-
-      const fmsResponse = await sendActionToFMS(payload);
-      console.log("FMS response:", fmsResponse);
-
-      const wmsResponsePayload = {
-        task_id: taskId,
-        station: stationId,
-        robotName: fmsResponse?.robotName || "UNKNOWN",
-        robotId: fmsResponse?.robotId || "UNKNOWN",
-        status: fmsResponse?.status || "PENDING",
-        message: fmsResponse?.message || "",
-      };
-
-      const saveResponse = await fetch("http://localhost:8000/api/wms/response", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          response: wmsResponsePayload,
-        }),
-      });
-
-      if (!saveResponse.ok) {
-        const errorData = await saveResponse.json();
-        console.error("Failed to save response:", errorData);
-      } else {
-        console.log("Response saved successfully");
-      }
-    } catch (err) {
-      console.error("Dispatch failed:", err);
-    }
-  };
-
   useEffect(() => {
     if (!scans.length) return;
 
@@ -130,8 +83,14 @@ export const ControlPanel = ({
     }
   }, [scans]);
 
+  useEffect(() => {
+    if (selectedStation) {
+      setStationID(selectedStation);
+    }
+  }, [selectedStation]);
+
   return (
-    <div className="flex h-full flex-col gap-5 rounded-xl border border-border/50 bg-gradient-to-br from-card to-card/80 p-6 shadow-xl backdrop-blur-sm">
+    <div className="flex h-full flex-col gap-4 rounded-xl border border-border/50 bg-gradient-to-br from-card to-card/80 p-6 shadow-xl backdrop-blur-sm">
       {/* Header with glassmorphism effect */}
       <div className="flex items-center justify-between border-b border-border/40 pb-4">
         <div className="flex items-center gap-3">
@@ -145,15 +104,9 @@ export const ControlPanel = ({
             <p className="text-xs text-muted-foreground">System Operations</p>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <Settings className="h-5 w-5" />
-        </Button>
+        
       </div>
-
+            
       {/* FMS Status Card - Enhanced */}
       <div
         className={cn(
@@ -279,7 +232,11 @@ export const ControlPanel = ({
         <div className="relative">
           <select
             value={StationID}
-            onChange={(e) => setStationID(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setStationID(value);
+              onStationChange(value);
+            }}
             className={cn(
               "w-full appearance-none rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
               "hover:bg-background/80 hover:shadow-md",
@@ -314,10 +271,7 @@ export const ControlPanel = ({
 
       {/* Send Action Button - Premium design */}
       <Button
-        onClick={() => {
-          handleSendAction(StationID);
-          alert("Action Sent to the FMS");
-        }}
+        onClick={onSendAction}
         disabled={
           fmsStatus !== "online" ||
           actionStatus === "sending" ||
@@ -351,6 +305,33 @@ export const ControlPanel = ({
         {/* Animated gradient overlay */}
         <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
       </Button>
+
+      {lastFmsResponse && (
+        <details className="rounded-md border border-border bg-muted/30 text-sm">
+          <summary className="flex cursor-pointer items-center justify-between p-3 font-medium">
+            <span>FMS Response</span>
+            <span className="font-mono text-xs uppercase text-muted-foreground">
+              {lastFmsResponse.status}
+            </span>
+          </summary>
+          <div className="border-t border-border/60 p-3">
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="text-muted-foreground">Task</div>
+              <div className="font-mono">{lastFmsResponse.task_id}</div>
+              <div className="text-muted-foreground">Station</div>
+              <div className="font-mono">{lastFmsResponse.station}</div>
+              <div className="text-muted-foreground">Robot</div>
+              <div className="font-mono">
+                {lastFmsResponse.robotName} ({lastFmsResponse.robotId})
+              </div>
+              <div className="text-muted-foreground">Message</div>
+              <div className="font-mono">
+                {lastFmsResponse.message || "-"}
+              </div>
+            </div>
+          </div>
+        </details>
+      )}
 
       {/* System Status - Refined */}
       <div className="mt-auto flex items-center justify-between rounded-xl border border-border/50 bg-secondary/30 p-4 backdrop-blur-sm">
@@ -387,4 +368,3 @@ export const ControlPanel = ({
     </div>
   );
 };
-
