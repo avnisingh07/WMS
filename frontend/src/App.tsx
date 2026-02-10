@@ -9,6 +9,8 @@ import { AppSidebar } from "@/components/AppSidebar";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { DashboardHeader } from "./components/dashboard/DashboardHeader";
+import { MonitoringPage } from "@/modules/monitoring";
+
 
 const queryClient = new QueryClient();
 
@@ -27,6 +29,7 @@ const App = () => (
             </DashboardHeader>
               <Routes>
                 <Route path="/" element={<Index />} />
+                <Route path="/monitoring" element={<MonitoringPage />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>

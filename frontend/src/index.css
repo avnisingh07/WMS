@@ -223,6 +223,126 @@
     @apply absolute border-2 border-primary rounded;
     animation: target-pulse 1.5s ease-in-out infinite;
   }
+
+  /* Monitoring dashboard layout */
+  .panel {
+    @apply rounded-lg border border-border bg-card shadow-sm;
+  }
+
+  .panel-header {
+    @apply flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2;
+  }
+
+  .panel-title {
+    @apply text-xs font-semibold tracking-wide text-muted-foreground uppercase;
+  }
+
+  .panel-body {
+    @apply px-4 py-3 text-sm;
+  }
+
+  /* Data typography */
+  .data-label {
+    @apply text-[11px] font-medium uppercase tracking-wide text-muted-foreground;
+  }
+
+  .data-value {
+    @apply text-xs font-mono font-semibold;
+  }
+
+  .font-mono-data {
+    @apply font-mono;
+  }
+
+  .text-data-dim {
+    @apply text-[10px] text-muted-foreground;
+  }
+
+  .data-unavailable {
+    @apply font-mono text-muted-foreground/80 italic;
+  }
+
+  /* Status badges */
+  .status-badge {
+    @apply inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-mono font-semibold uppercase;
+  }
+
+  .status-created {
+    @apply bg-secondary text-foreground border-border;
+  }
+
+  .status-dispatched {
+    @apply bg-sky-500/10 text-sky-500 border-sky-500/40;
+  }
+
+  .status-executing {
+    @apply bg-amber-500/10 text-amber-400 border-amber-500/40;
+  }
+
+  .status-completed {
+    @apply bg-success/10 text-success border-success/40;
+  }
+
+  .status-aborted {
+    @apply bg-destructive/10 text-destructive border-destructive/40;
+  }
+
+  .text-status-executing {
+    @apply text-amber-400;
+  }
+
+  .bg-status-executing {
+    @apply bg-amber-400;
+  }
+
+  .pulse-live {
+    @apply relative pl-3 font-mono text-[10px] font-semibold;
+  }
+
+  .pulse-live::before {
+    content: "";
+    @apply absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-status-executing;
+    box-shadow: 0 0 0 0 hsla(48, 96%, 53%, 0.8);
+    animation: live-pulse 1.5s ease-out infinite;
+  }
+
+  /* Timeline & layers */
+  .layer-badge {
+    @apply inline-flex items-center rounded-full border px-2 py-[2px] text-[10px] font-mono font-semibold;
+  }
+
+  .layer-wms {
+    @apply bg-sky-500/10 text-sky-400 border-sky-500/40;
+  }
+
+  .layer-fms {
+    @apply bg-violet-500/10 text-violet-400 border-violet-500/40;
+  }
+
+  .layer-robot {
+    @apply bg-emerald-500/10 text-emerald-400 border-emerald-500/40;
+  }
+
+  .bg-layer-wms {
+    @apply bg-sky-400;
+  }
+
+  .bg-layer-fms {
+    @apply bg-violet-400;
+  }
+
+  .bg-layer-robot {
+    @apply bg-emerald-400;
+  }
+
+  /* Anomaly banners */
+  .anomaly-warning {
+    @apply rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-[11px] font-mono text-warning;
+  }
+
+  .anomaly-critical {
+    @apply rounded-md border border-destructive/50 bg-destructive/10 px-2 py-1 text-[11px] font-mono text-destructive glow-destructive;
+  }
 }
 
 @layer utilities {

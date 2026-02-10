@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   FileText,
   FileBarChart,
+  Activity,
   ChevronRight,
   PlayCircle,
 } from "lucide-react";
@@ -51,29 +52,6 @@ const navItems: NavItem[] = [
   {
     title: "Inventory",
     icon: <Warehouse className="h-4 w-4" />,
-    children: [
-      { title: "Stock Levels", path: "/inventory/stock" },
-      { title: "Adjustments", path: "/inventory/adjustments" },
-      { title: "Transfers", path: "/inventory/transfers" },
-    ],
-  },
-  {
-    title: "Sales",
-    icon: <ShoppingCart className="h-4 w-4" />,
-    children: [
-      { title: "Sales Orders", path: "/sales/orders" },
-      { title: "Invoices", path: "/sales/invoices" },
-      { title: "Customers", path: "/sales/customers" },
-    ],
-  },
-  {
-    title: "Purchases",
-    icon: <ShoppingBag className="h-4 w-4" />,
-    children: [
-      { title: "Purchase Orders", path: "/purchases/orders" },
-      { title: "Bills", path: "/purchases/bills" },
-      { title: "Vendors", path: "/purchases/vendors" },
-    ],
   },
 ];
 
@@ -87,6 +65,11 @@ const directNavItems: NavItem[] = [
     title: "Documents",
     icon: <FileText className="h-4 w-4" />,
     path: "/documents",
+  },
+  {
+    title: "Monitoring",
+    icon: <Activity className="h-4 w-4" />,
+    path: "/monitoring",
   },
 ];
 
@@ -235,4 +218,3 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
-
