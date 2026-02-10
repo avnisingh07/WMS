@@ -99,7 +99,7 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r">
+    <Sidebar collapsible="icon" className="border-r h-full">
       <SidebarHeader className="border-b p-4">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -198,23 +198,6 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t p-4 space-y-2">
-       <p>Kalyani Corp</p>
-        {isCollapsed && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="w-full"
-            onClick={() => {
-              // Handle onboarding action
-              console.log("Live Guided Onboarding clicked");
-            }}
-            title="Live Guided Onboarding"
-          >
-            <PlayCircle className="h-4 w-4" />
-          </Button>
-        )}
-      </SidebarFooter>
-    </Sidebar>
+     </Sidebar>
   );
 }

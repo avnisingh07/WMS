@@ -3,7 +3,12 @@ import wmsRoutes from "./modules/tasks/task.routes";
 import * as cors from "cors";
 
 const app = express();
-app.use(cors());
+app.use(cors(
+{
+    origin: "http://localhost:8080",
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+}
+));
 app.use(express.json());
 app.use("/api/wms", wmsRoutes);
 

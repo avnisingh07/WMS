@@ -1,6 +1,21 @@
-import { Play, Square, RotateCcw, Settings, Send } from "lucide-react";
+import {
+  Play,
+  Square,
+  RotateCcw,
+  Settings,
+  Send,
+  MapPin,
+  Activity,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Zap,
+  Radio,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
+import { sendActionToFMS } from "@/lib/api";
 
 export type ActionStatus = "idle" | "sending" | "sent" | "error";
 
@@ -17,7 +32,6 @@ interface ControlPanelProps {
     status: string;
     message?: string;
   } | null;
-
   onStart: () => void;
   onStop: () => void;
   onReset: () => void;
@@ -39,38 +53,190 @@ export const ControlPanel = ({
   onStationChange,
   scans
 }: ControlPanelProps) => {
+  const [StationID, setStationID] = useState<string>("");
+
+  const handleSendAction = async (stationId: string) => {
+    try {
+      console.log("Sending payload to FMS:", stationId);
+      const taskId = crypto.randomUUID();
+      const payload = {
+        task_id: taskId,
+        action: "MOVE",
+        target: {
+          stationId: stationId,
+        },
+        priority: 1,
+      };
+
+      const fmsResponse = await sendActionToFMS(payload);
+      console.log("FMS response:", fmsResponse);
+
+      const wmsResponsePayload = {
+        task_id: taskId,
+        station: stationId,
+        robotName: fmsResponse?.robotName || "UNKNOWN",
+        robotId: fmsResponse?.robotId || "UNKNOWN",
+        status: fmsResponse?.status || "PENDING",
+        message: fmsResponse?.message || "",
+      };
+
+      const saveResponse = await fetch("http://localhost:8000/api/wms/response", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          response: wmsResponsePayload,
+        }),
+      });
+
+      if (!saveResponse.ok) {
+        const errorData = await saveResponse.json();
+        console.error("Failed to save response:", errorData);
+      } else {
+        console.log("Response saved successfully");
+      }
+    } catch (err) {
+      console.error("Dispatch failed:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (!scans.length) return;
+
+    const latest = scans[scans.length - 1];
+    let data;
+
+    if (typeof latest.data === "string") {
+      try {
+        data = JSON.parse(latest.data);
+      } catch {
+        console.warn("Fixing malformed JSON...");
+        try {
+          data = Function(`return (${latest.data})`)();
+        } catch {
+          console.error("Unrecoverable payload:", latest.data);
+          return;
+        }
+      }
+    } else {
+      data = latest.data;
+    }
+
+    console.log("Final data:", data.stationId);
+    if (data && data.stationId) {
+      setStationID(data.stationId);
+    }
+  }, [scans]);
+
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold uppercase tracking-wider">
-          Control Panel
-        </h2>
+    <div className="flex h-full flex-col gap-5 rounded-xl border border-border/50 bg-gradient-to-br from-card to-card/80 p-6 shadow-xl backdrop-blur-sm">
+      {/* Header with glassmorphism effect */}
+      <div className="flex items-center justify-between border-b border-border/40 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+            <Zap className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">
+              Control Panel
+            </h2>
+            <p className="text-xs text-muted-foreground">System Operations</p>
+          </div>
+        </div>
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-foreground"
+          className="rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          <Settings className="h-4 w-4" />
+          <Settings className="h-5 w-5" />
         </Button>
       </div>
 
-      {/* Panel Body */}
-      <div className="rounded-lg border border-border bg-card p-6 space-y-6 overflow-visible relative">
+      {/* FMS Status Card - Enhanced */}
+      <div
+        className={cn(
+          "group relative overflow-hidden rounded-xl border-2 p-4 transition-all duration-300",
+          fmsStatus === "online"
+            ? "border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 hover:border-emerald-500/50"
+            : "border-rose-500/30 bg-gradient-to-br from-rose-500/10 to-rose-500/5 hover:border-rose-500/50"
+        )}
+      >
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "flex h-12 w-12 items-center justify-center rounded-xl shadow-lg transition-transform duration-300 group-hover:scale-110",
+                fmsStatus === "online"
+                  ? "bg-emerald-500/20 text-emerald-600 shadow-emerald-500/20"
+                  : "bg-rose-500/20 text-rose-600 shadow-rose-500/20"
+              )}
+            >
+              <Radio className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                FMS Connection
+              </p>
+              <p
+                className={cn(
+                  "font-mono text-lg font-bold uppercase tracking-wide",
+                  fmsStatus === "online" ? "text-emerald-400" : "text-rose-400"
+                )}
+              >
+                {fmsStatus}
+              </p>
+            </div>
+          </div>
+          <div className="relative">
+            <div
+              className={cn(
+                "h-4 w-4 rounded-full",
+                fmsStatus === "online"
+                  ? "animate-pulse bg-emerald-400 shadow-lg shadow-emerald-400/50"
+                  : "bg-rose-400"
+              )}
+            />
+            {fmsStatus === "online" && (
+              <div className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-75" />
+            )}
+          </div>
+        </div>
+        
+        {/* Subtle gradient overlay */}
+        <div className={cn(
+          "absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100",
+          fmsStatus === "online"
+            ? "bg-gradient-to-r from-transparent via-emerald-500/5 to-transparent"
+            : "bg-gradient-to-r from-transparent via-rose-500/5 to-transparent"
+        )} />
+      </div>
 
-        {/* Start / Stop / Reset */}
-        <div className="flex flex-col gap-4 sm:flex-row">
+      {/* Scanner Controls - Improved layout */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Activity className="h-3.5 w-3.5 text-muted-foreground" />
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Scanner Controls
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
           <Button
             onClick={onStart}
             disabled={isScanning}
             variant="outline"
             className={cn(
-              "flex-1 gap-2",
-              !isScanning && "border-success text-success"
+              "group relative h-24 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200",
+              !isScanning 
+                ? "border-emerald-500/40 bg-emerald-500/5 text-gray-500 hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-black hover:shadow-lg hover:shadow-emerald-500/20" 
+                : "border-border/50 opacity-50"
             )}
           >
-            <Play className="h-5 w-5" />
-            Start
+            <Play className={cn(
+              "h-6 w-6 transition-transform duration-200",
+              !isScanning && "group-hover:scale-110"
+            )} />
+            <span className="text-xs font-semibold">Start Scan</span>
           </Button>
 
           <Button
@@ -78,52 +244,51 @@ export const ControlPanel = ({
             disabled={!isScanning}
             variant="outline"
             className={cn(
-              "flex-1 gap-2",
-              isScanning && "border-destructive text-destructive"
+              "group relative h-24 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200",
+              isScanning 
+                ? "border-rose-500/40 bg-rose-500/5 text-gray-500 hover:border-rose-500 hover:bg-rose-500/15 hover:shadow-lg hover:text-black hover:shadow-rose-500/20" 
+                : "border-border/50 opacity-50"
             )}
           >
-            <Square className="h-5 w-5" />
-            Stop
+            <Square className={cn(
+              "h-6 w-6 transition-transform duration-200",
+              isScanning && "group-hover:scale-110"
+            )} />
+            <span className="text-xs font-semibold">Stop Scan</span>
           </Button>
 
           <Button
             onClick={onReset}
             variant="outline"
-            className="flex-1 gap-2 text-muted-foreground hover:text-warning"
+            className="group relative h-24 flex-col text-gray-500 hover:text-black gap-2.5 overflow-hidden border-2 border-amber-500/40 bg-amber-500/5 text-amber-700 transition-all duration-200 hover:border-amber-500 hover:bg-amber-500/15 hover:shadow-lg hover:shadow-amber-500/20"
           >
-            <RotateCcw className="h-5 w-5" />
-            Reset
+            <RotateCcw className="h-6 w-6 transition-transform duration-200 group-hover:rotate-180" />
+            <span className="text-xs font-semibold">Reset</span>
           </Button>
         </div>
+      </div>
 
-        {/* FMS STATUS */}
-        <div className="flex items-center justify-between rounded-md border p-3 text-sm">
-          <span className="font-medium">FMS Status</span>
-          <span
+      {/* Station Selector - Enhanced */}
+      <div className="space-y-3">
+        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <MapPin className="h-4 w-4" />
+          Target Station
+        </label>
+
+        <div className="relative">
+          <select
+            value={StationID}
+            onChange={(e) => setStationID(e.target.value)}
             className={cn(
-              "font-mono",
-              fmsStatus === "online" ? "text-green-600" : "text-red-600"
+              "w-full appearance-none rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
+              "hover:bg-background/80 hover:shadow-md",
+              "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
+              StationID ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
             )}
           >
-            {fmsStatus.toUpperCase()}
-          </span>
-        </div>
-
-        {/* STATION SELECTOR */}
-        <div className="space-y-2">
-          <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Target Station
-          </label>
-
-          <select
-            value={selectedStation ?? ""}
-            onChange={(e) => onStationChange(e.target.value)}
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-          >
             <option value="" disabled>
-              Select Station
+              Select a station...
             </option>
-
             {Array.from({ length: 10 }, (_, i) => {
               const stationId = `ST${String(i + 1).padStart(2, "0")}`;
               return (
@@ -133,65 +298,87 @@ export const ControlPanel = ({
               );
             })}
           </select>
+          <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         </div>
 
-        {/* SEND ACTION */}
-        <Button
-          onClick={onSendAction}
-          disabled={
-            fmsStatus !== "online" ||
-            actionStatus === "sending" ||
-            (!selectedStation && actionStatus !== "error")
-          }
-          className={cn(
-            "w-full gap-2",
-            actionStatus === "sent" && "bg-success text-black",
-            actionStatus === "error" && "bg-destructive"
-          )}
-        >
-          <Send className="h-4 w-4" />
-          {actionStatus === "idle" && "Send Action"}
-          {actionStatus === "sending" && "Sending..."}
-          {actionStatus === "sent" && "Action Sent"}
-          {actionStatus === "error" && "Retry"}
-        </Button>
-
-        {lastFmsResponse && (
-          <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="font-medium">FMS Response</span>
-              <span className="font-mono text-xs uppercase text-muted-foreground">
-                {lastFmsResponse.status}
-              </span>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-              <div className="text-muted-foreground">Task</div>
-              <div className="font-mono">{lastFmsResponse.task_id}</div>
-              <div className="text-muted-foreground">Station</div>
-              <div className="font-mono">{lastFmsResponse.station}</div>
-              <div className="text-muted-foreground">Robot</div>
-              <div className="font-mono">
-                {lastFmsResponse.robotName} ({lastFmsResponse.robotId})
-              </div>
-              <div className="text-muted-foreground">Message</div>
-              <div className="font-mono">
-                {lastFmsResponse.message || "-"}
-              </div>
-            </div>
+        {StationID && (
+          <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary shadow-sm animate-in fade-in slide-in-from-top-1 duration-200">
+            <CheckCircle2 className="h-4 w-4" />
+            <span>
+              Target: <span className="font-bold">{StationID}</span>
+            </span>
           </div>
         )}
+      </div>
 
-        {/* Status bar */}
-        <div className="flex items-center gap-3">
-          <div
-            className={cn(
-              "h-1 flex-1 rounded-full transition-all",
-              isScanning
-                ? "bg-gradient-to-r from-success via-primary to-success animate-pulse"
-                : "bg-muted"
+      {/* Send Action Button - Premium design */}
+      <Button
+        onClick={() => {
+          handleSendAction(StationID);
+          alert("Action Sent to the FMS");
+        }}
+        disabled={
+          fmsStatus !== "online" ||
+          actionStatus === "sending" ||
+          (!StationID && actionStatus !== "error")
+        }
+        className={cn(
+          "group relative h-14 w-full gap-3 overflow-hidden text-base font-bold shadow-lg transition-all duration-300",
+          "disabled:opacity-50 disabled:shadow-none",
+          actionStatus === "idle" && "bg-slate-900 text-white hover:bg-slate-800 hover:shadow-xl hover:shadow-slate-900/30",
+          actionStatus === "sending" && "bg-amber-500 text-black hover:bg-amber-600 shadow-amber-500/30",
+          actionStatus === "sent" && "bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/30",
+          actionStatus === "error" && "bg-rose-600 text-white hover:bg-rose-700 shadow-rose-600/30"
+        )}
+      >
+        <div className="relative z-10 flex items-center gap-3">
+          {actionStatus === "sending" && (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          )}
+          {actionStatus === "sent" && <CheckCircle2 className="h-5 w-5" />}
+          {actionStatus === "error" && <AlertCircle className="h-5 w-5" />}
+          {actionStatus === "idle" && <Send className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />}
+          
+          <span>
+            {actionStatus === "idle" && "Send Action to FMS"}
+            {actionStatus === "sending" && "Sending Action..."}
+            {actionStatus === "sent" && "Action Sent Successfully"}
+            {actionStatus === "error" && "Retry Action"}
+          </span>
+        </div>
+        
+        {/* Animated gradient overlay */}
+        <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
+      </Button>
+
+      {/* System Status - Refined */}
+      <div className="mt-auto flex items-center justify-between rounded-xl border border-border/50 bg-secondary/30 p-4 backdrop-blur-sm">
+        <div className="flex items-center gap-2">
+          <Activity className="h-4 w-4 text-muted-foreground" />
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            System Status
+          </span>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="relative">
+            <div
+              className={cn(
+                "h-2.5 w-2.5 rounded-full transition-all duration-300",
+                isScanning
+                  ? "animate-pulse bg-emerald-500 shadow-lg shadow-emerald-500/50"
+                  : "bg-slate-400"
+              )}
+            />
+            {isScanning && (
+              <div className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-75" />
             )}
-          />
-          <span className="font-mono text-xs uppercase text-muted-foreground">
+          </div>
+          <span
+            className={cn(
+              "font-mono text-sm font-bold uppercase tracking-wide",
+              isScanning ? "text-emerald-600" : "text-muted-foreground"
+            )}
+          >
             {isScanning ? "Active" : "Idle"}
           </span>
         </div>
