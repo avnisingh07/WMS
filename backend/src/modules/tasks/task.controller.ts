@@ -100,3 +100,6 @@ export async function saveResponse(req: Request, res: Response) {
     });
   }
 }
+
+
+// write controller function that uses the resp.model function that fetched the response data
