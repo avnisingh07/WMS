@@ -17,6 +17,15 @@ import { ScanLogTable, ScanEntry } from "@/components/dashboard/ScanLogTable";
 
 type ActionStatus = "idle" | "sending" | "sent" | "error";
 
+type FMSResponsePayload = {
+  task_id: string;
+  station: string;
+  robotName: string;
+  robotId: string;
+  status: string;
+  message?: string;
+};
+
 const Index = () => {
   /* -------------------- STATE -------------------- */
   const [isScanning, setIsScanning] = useState(false);
@@ -35,6 +44,9 @@ const Index = () => {
 
   const [fmsStatus, setFmsStatus] =
     useState<"online" | "offline">("offline");
+
+  const [lastFmsResponse, setLastFmsResponse] =
+    useState<FMSResponsePayload | null>(null);
 
   const uniqueCodes = new Set(scans.map((s) => s.data)).size;
 
@@ -85,20 +97,11 @@ const Index = () => {
       const task = buildTaskFromQR(data);
       if (!task) return;
 
-      (async () => {
-        try {
-          await createTaskInWMS({ ...task, source: "QR" });
-
-          setPendingTask(task);
-          setSelectedStation(task.target.stationId);
-          setActionStatus("idle");
-        } catch (err) {
-          console.error("QR task creation failed:", err);
-          setActionStatus("error");
-        }
-      })();
+      setPendingTask(task);
+      setSelectedStation(task.target.stationId);
+      setActionStatus("idle");
     },
-    [createTaskInWMS, buildTaskFromQR]
+    [buildTaskFromQR]
   );
 
   /* -------------------- CONTROLS -------------------- */
@@ -125,36 +128,18 @@ const Index = () => {
 
   /* -------------------- MANUAL STATION SELECT -------------------- */
   const handleStationChange = async (stationId: string) => {
-  setSelectedStation(stationId);
+    setSelectedStation(stationId);
 
-  const task: WMSTaskPayload = {
-    task_id: `T-${Date.now()}`,
-    action: "MOVE",
-    target: { stationId },
-    priority: 1,
-  };
-
-  try {
-    await createTaskInWMS({ ...task, source: "MANUAL" });
-
-    // ✅ UI log (IMMEDIATE, just like QR)
-    setScans((prev) => [
-      {
-        id: crypto.randomUUID(),
-        timestamp: new Date(),
-        type: "DISPATCH",
-        data: stationId,
-      },
-      ...prev,
-    ]);
+    const task: WMSTaskPayload = {
+      task_id: `T-${Date.now()}`,
+      action: "MOVE",
+      target: { stationId },
+      priority: 1,
+    };
 
     setPendingTask(task);
     setActionStatus("idle");
-  } catch (err) {
-    console.error("Manual task creation failed:", err);
-    setActionStatus("error");
-  }
-};
+  };
 
 
   /* -------------------- SEND ACTION -------------------- */
@@ -170,7 +155,36 @@ const Index = () => {
 
     console.log("➡️ Sending payload to FMS:", pendingTask);
 
-    await sendActionToFMS(pendingTask);
+    const fmsResponse = await sendActionToFMS(pendingTask);
+    console.log("FMS response:", fmsResponse);
+
+    const wmsResponsePayload: FMSResponsePayload = {
+      task_id: pendingTask.task_id,
+      station: pendingTask.target.stationId,
+      robotName: fmsResponse?.robotName || "UNKNOWN",
+      robotId: fmsResponse?.robotId || "UNKNOWN",
+      status: fmsResponse?.status || "PENDING",
+      message: fmsResponse?.message || "",
+    };
+
+    const saveResponse = await fetch("http://localhost:8000/api/wms/response", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        response: wmsResponsePayload,
+      }),
+    });
+
+    if (!saveResponse.ok) {
+      const errorData = await saveResponse.json();
+      console.error("Failed to save response:", errorData);
+    } else {
+      console.log("Response saved successfully");
+    }
+
+    setLastFmsResponse(wmsResponsePayload);
 
     setScans((prev) => [
       {
@@ -191,6 +205,16 @@ const Index = () => {
     }, 1500);
   } catch (err) {
     console.error("Dispatch failed:", err);
+    if (pendingTask) {
+      setLastFmsResponse({
+        task_id: pendingTask.task_id,
+        station: pendingTask.target.stationId,
+        robotName: "UNKNOWN",
+        robotId: "UNKNOWN",
+        status: "ERROR",
+        message: err instanceof Error ? err.message : "Dispatch failed",
+      });
+    }
     setActionStatus("error");
   }
 };
@@ -225,10 +249,12 @@ const Index = () => {
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
             selectedStation={selectedStation}
+            lastFmsResponse={lastFmsResponse}
             onStart={handleStart}
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
+            onStationChange={handleStationChange}
             scans={scans}
           />
         </div>

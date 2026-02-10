@@ -1,9 +1,6 @@
 import { Play, Square, RotateCcw, Settings, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
-import { sendActionToFMS } from "@/lib/api";
-import { stat } from "fs";
 
 export type ActionStatus = "idle" | "sending" | "sent" | "error";
 
@@ -11,13 +8,21 @@ interface ControlPanelProps {
   isScanning: boolean;
   fmsStatus: "online" | "offline";
   actionStatus: ActionStatus;
-
   selectedStation: string | null;
+  lastFmsResponse: {
+    task_id: string;
+    station: string;
+    robotName: string;
+    robotId: string;
+    status: string;
+    message?: string;
+  } | null;
 
   onStart: () => void;
   onStop: () => void;
   onReset: () => void;
   onSendAction: () => void;
+  onStationChange: (stationId: string) => void;
   scans: any[];
 }
 
@@ -25,103 +30,16 @@ export const ControlPanel = ({
   isScanning,
   fmsStatus,
   actionStatus,
-
   selectedStation,
+  lastFmsResponse,
   onStart,
   onStop,
   onReset,
   onSendAction,
+  onStationChange,
   scans
-
 }: ControlPanelProps) => {
-  const [StationID, setStationID] = useState<string>("");
-  const handleSendAction = async (stationId) => {
-
-    try {
-
-      console.log("Sending payload to FMS:", stationId);
-
-      const taskId = crypto.randomUUID();
-      const payload = {
-        task_id: taskId,
-        action: "MOVE",
-        target: {
-          stationId: stationId,
-        },
-        priority: 1,
-      };
-
-      const fmsResponse = await sendActionToFMS(payload);
-      console.log("FMS response:", fmsResponse);
-
-      // Map FMS response to the WMS format
-      const wmsResponsePayload = {
-        task_id: taskId,
-        station: stationId,
-        robotName: fmsResponse?.robotName || "UNKNOWN",
-        robotId: fmsResponse?.robotId || "UNKNOWN",
-        status: fmsResponse?.status || "PENDING",
-        message: fmsResponse?.message || "",
-      };
-
-      const saveResponse = await fetch("http://localhost:8000/api/wms/response", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          response: wmsResponsePayload
-        }),
-      });
-
-      if (!saveResponse.ok) {
-        const errorData = await saveResponse.json();
-        console.error("Failed to save response:", errorData);
-      } else {
-        console.log("Response saved successfully");
-      }
-      // onSendAction();
-
-
-    } catch (err) {
-      console.error("Dispatch failed:", err);
-
-    }
-  };
-  useEffect(() => {
-    if (!scans.length) return;
-
-    const latest = scans[scans.length - 1];
-
-    let data;
-
-    if (typeof latest.data === "string") {
-      try {
-        data = JSON.parse(latest.data);
-      } catch {
-        console.warn("Fixing malformed JSON...");
-
-        try {
-          data = Function(`return (${latest.data})`)();
-        } catch {
-          console.error("Unrecoverable payload:", latest.data);
-          return;
-        }
-      }
-    } else {
-      data = latest.data;
-    }
-
-    console.log("Final data:", data.stationId);
-    if (data && data.stationId) {
-      setStationID(data.stationId);
-    }
-
-  }, [scans]);
-
   return (
-
-
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -198,8 +116,8 @@ export const ControlPanel = ({
           </label>
 
           <select
-            value={StationID}
-            onChange={(e) => setStationID(e.target.value)}
+            value={selectedStation ?? ""}
+            onChange={(e) => onStationChange(e.target.value)}
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           >
             <option value="" disabled>
@@ -218,13 +136,12 @@ export const ControlPanel = ({
         </div>
 
         {/* SEND ACTION */}
-        {(console.log("Scans in ControlPanel:", scans), scans.length > 0)}
         <Button
-          onClick={() => handleSendAction(StationID)}
+          onClick={onSendAction}
           disabled={
             fmsStatus !== "online" ||
             actionStatus === "sending" ||
-            (!StationID && actionStatus !== "error")
+            (!selectedStation && actionStatus !== "error")
           }
           className={cn(
             "w-full gap-2",
@@ -238,6 +155,31 @@ export const ControlPanel = ({
           {actionStatus === "sent" && "Action Sent"}
           {actionStatus === "error" && "Retry"}
         </Button>
+
+        {lastFmsResponse && (
+          <div className="rounded-md border border-border bg-muted/30 p-3 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="font-medium">FMS Response</span>
+              <span className="font-mono text-xs uppercase text-muted-foreground">
+                {lastFmsResponse.status}
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+              <div className="text-muted-foreground">Task</div>
+              <div className="font-mono">{lastFmsResponse.task_id}</div>
+              <div className="text-muted-foreground">Station</div>
+              <div className="font-mono">{lastFmsResponse.station}</div>
+              <div className="text-muted-foreground">Robot</div>
+              <div className="font-mono">
+                {lastFmsResponse.robotName} ({lastFmsResponse.robotId})
+              </div>
+              <div className="text-muted-foreground">Message</div>
+              <div className="font-mono">
+                {lastFmsResponse.message || "-"}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Status bar */}
         <div className="flex items-center gap-3">
