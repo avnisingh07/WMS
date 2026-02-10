@@ -26,6 +26,7 @@ const App = () => (
               <Route path="/" element={<Index />} />
               {/* add more routes here so they all share header + sidebar */}
               <Route path="/inventory" element={<Inventory/>} />
+               <Route path="/monitoring" element={<MonitoringPage/>} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

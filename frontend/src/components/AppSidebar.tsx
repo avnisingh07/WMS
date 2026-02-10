@@ -73,11 +73,6 @@ const navItems: NavItem[] = [
     icon: <FileText className="h-5 w-5" />,
     path: "/documents",
   },
-  {
-    title: "Monitoring",
-    icon: <Activity className="h-4 w-4" />,
-    path: "/monitoring",
-  },
 ];
 
 export function AppSidebar() {
