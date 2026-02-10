@@ -5,7 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
-
+import Inventory from "./pages/Inventory"
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { AppLayout } from "./components/AppLayout"; // adjust path if needed
@@ -23,6 +23,7 @@ const App = () => (
             <Route element={<AppLayout />}>
               <Route path="/" element={<Index />} />
               {/* add more routes here so they all share header + sidebar */}
+              <Route path="/inventory" element={<Inventory/>} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

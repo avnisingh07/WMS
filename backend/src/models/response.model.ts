@@ -88,3 +88,5 @@ export const saveResponseToDB = async (task: FMSTask) => {
     throw err;
   }
 };
+
+/* -------------------- Fetch All Responses -------------------- */
