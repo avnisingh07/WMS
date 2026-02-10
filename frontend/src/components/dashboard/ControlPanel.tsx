@@ -24,10 +24,20 @@ interface ControlPanelProps {
   fmsStatus: "online" | "offline";
   actionStatus: ActionStatus;
   selectedStation: string | null;
+  lastFmsResponse: {
+    task_id: string;
+    station: string;
+    robotName: string;
+    robotId: string;
+    status: string;
+    message?: string;
+  } | null;
+
   onStart: () => void;
   onStop: () => void;
   onReset: () => void;
   onSendAction: () => void;
+  onStationChange: (stationId: string) => void;
   scans: any[];
 }
 
@@ -36,11 +46,13 @@ export const ControlPanel = ({
   fmsStatus,
   actionStatus,
   selectedStation,
+  lastFmsResponse,
   onStart,
   onStop,
   onReset,
   onSendAction,
-  scans,
+  onStationChange,
+  scans
 }: ControlPanelProps) => {
   const [StationID, setStationID] = useState<string>("");
 
@@ -375,3 +387,4 @@ export const ControlPanel = ({
     </div>
   );
 };
+
