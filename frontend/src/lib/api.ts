@@ -66,7 +66,7 @@ export interface WMSTaskPayload {
 
 export const sendActionToFMS = async (task: WMSTaskPayload) => {
   const res = await fetch(
-    `http://localhost:8056/api/v1/wms/execute_task`,
+    `http://localhost:8056/api/wms/execute_task`,
     {
       method: "POST",
       headers: {
