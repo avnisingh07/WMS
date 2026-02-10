@@ -17,17 +17,14 @@ export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
             <img src="kalyaniLogo.png"/>
           </div>
           <div>
-            <h1 className="text-lg font-bold uppercase tracking-wider">
-              {/* optional title */}
-            </h1>
-            <p className="font-mono text-xs text-muted-foreground hover:bg-gray-100">
-             Kalyani Warehouse Management System
+            <p className="font-mono font-bold text-xls text-muted-foreground text-black">
+              Kalyani Warehouse Management System
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          {children}
+          {/* {children} */}
           <ThemeToggle />
           <Button
             variant="ghost"
