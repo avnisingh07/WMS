@@ -2,7 +2,7 @@ import { Request, response, Response } from "express";
 import { createTask } from "./task.service";
 import { updateTaskStatus } from "./task.repository";
 import { createActionLog } from "../logs/log.repository";
-import { saveResponseToDB } from "../../models/response.model";
+import { saveResponseToDB, fetchAllResponses } from "../../models/response.model";
 
 export async function createTaskHandler(req: Request, res: Response) {
   try {
@@ -100,6 +100,24 @@ export async function saveResponse(req: Request, res: Response) {
     });
   }
 }
-
-
 // write controller function that uses the resp.model function that fetched the response data
+
+export async function getInventory(req: Request, res: Response) {
+  try {
+    const limitParam = req.query.limit as string | undefined;
+    const pageParam = req.query.page as string | undefined;
+
+    const limit = limitParam ? Math.max(1, parseInt(limitParam, 10)) : 100;
+    const page = pageParam ? Math.max(1, parseInt(pageParam, 10)) : 1;
+    const offset = (page - 1) * limit;
+
+    const { rows, total } = await fetchAllResponses({ limit, offset });
+
+    res.json({ status: "ok", data: rows, total, page, pageSize: limit });
+  } catch (err: any) {
+    console.error("Failed to fetch inventory:", err.message);
+    res.status(500).json({ message: "Failed to fetch inventory", error: err.message });
+  }
+}
+
+

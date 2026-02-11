@@ -65,19 +65,25 @@ export const ControlPanel = ({
       try {
         data = JSON.parse(latest.data);
       } catch {
-        console.warn("Fixing malformed JSON...");
+        console.debug("Attempting to parse as JS object literal...");
         try {
           data = Function(`return (${latest.data})`)();
         } catch {
-          console.error("Unrecoverable payload:", latest.data);
-          return;
+          console.debug("Not a JS object, treating as plain station string:", latest.data);
+          // If it's just a plain station ID (e.g., "ST01"), wrap it
+          if (typeof latest.data === "string" && latest.data.match(/^ST\d+$/i)) {
+            data = { stationId: latest.data };
+          } else {
+            // Unknown format, silently skip
+            return;
+          }
         }
       }
     } else {
       data = latest.data;
     }
 
-    console.log("Final data:", data.stationId);
+    console.debug("Parsed station ID:", data?.stationId);
     if (data && data.stationId) {
       setStationID(data.stationId);
     }
@@ -214,7 +220,7 @@ export const ControlPanel = ({
           <Button
             onClick={onReset}
             variant="outline"
-            className="group relative h-24 flex-col text-gray-500 hover:text-black gap-2.5 overflow-hidden border-2 border-amber-500/40 bg-amber-500/5 text-amber-700 transition-all duration-200 hover:border-amber-500 hover:bg-amber-500/15 hover:shadow-lg hover:shadow-amber-500/20"
+            className="group relative h-24 flex-col text--500 hover:text-black gap-2.5 overflow-hidden border-2 border-amber-500/40 bg-amber-500/5 text-amber-700 transition-all duration-200 hover:border-amber-500 hover:bg-amber-500/15 hover:shadow-lg hover:shadow-amber-500/20"
           >
             <RotateCcw className="h-6 w-6 transition-transform duration-200 group-hover:rotate-180" />
             <span className="text-xs font-semibold">Reset</span>

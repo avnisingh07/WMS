@@ -48,6 +48,22 @@ export const fetchStats = async () => {
   return res.json();
 };
 
+/* ==================== WMS / WMS DB ==================== */
+
+export const fetchInventory = async (page = 1, limit = 50) => {
+  const url = `${SCANNER_API}/api/wms/inventory?page=${page}&limit=${limit}`;
+  const res = await fetch(url);
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to fetch inventory: ${text}`);
+  }
+
+  const json = await res.json();
+  // backend returns { status: 'ok', data: [...], total }
+  return { rows: json.data ?? [], total: json.total ?? 0, page: json.page ?? page, pageSize: json.pageSize ?? limit };
+};
+
 /* ==================== WMS → FMS TASK ==================== */
 
 /**

@@ -90,3 +90,30 @@ export const saveResponseToDB = async (task: FMSTask) => {
 };
 
 /* -------------------- Fetch All Responses -------------------- */
+export const fetchAllResponses = async (opts?: { limit?: number; offset?: number }) => {
+  try {
+    const limit = opts?.limit ?? 100;
+    const offset = opts?.offset ?? 0;
+
+    const query = `
+      SELECT id, task_id, station, robot_name as "robotName", robot_id as "robotId", status, message, created_at, updated_at
+      FROM wms_tasks
+      ORDER BY created_at DESC
+      LIMIT $1
+      OFFSET $2;
+    `;
+
+    const [dataRes, countRes] = await Promise.all([
+      wmsDbPool.query(query, [limit, offset]),
+      wmsDbPool.query(`SELECT COUNT(*)::int AS total FROM wms_tasks;`),
+    ]);
+
+    const rows = dataRes.rows;
+    const total = countRes.rows[0]?.total ?? 0;
+
+    return { rows, total };
+  } catch (err: any) {
+    console.error("Error fetching responses:", err.message);
+    throw err;
+  }
+};
