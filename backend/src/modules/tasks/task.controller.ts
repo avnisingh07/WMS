@@ -2,7 +2,8 @@ import { Request, response, Response } from "express";
 import { createTask } from "./task.service";
 import { updateTaskStatus } from "./task.repository";
 import { createActionLog } from "../logs/log.repository";
-import { saveResponseToDB, fetchAllResponses } from "../../models/response.model";
+import { saveResponseToDB, fetchAllResponses, fetchResponsePagination } from "../../models/response.model";
+import { request } from "node:http";
 
 export async function createTaskHandler(req: Request, res: Response) {
   try {
@@ -104,14 +105,11 @@ export async function saveResponse(req: Request, res: Response) {
 
 export async function getInventory(req: Request, res: Response) {
   try {
-    const limitParam = req.query.limit as string | undefined;
-    const pageParam = req.query.page as string | undefined;
+    // Default to 25 records per page for optimal network performance
+    const limit = req.query.limit ? Math.min(Number(req.query.limit), 100) : 25;
+    const page = req.query.page ? Math.max(1, Number(req.query.page)) : 1;
 
-    const limit = limitParam ? Math.max(1, parseInt(limitParam, 10)) : 100;
-    const page = pageParam ? Math.max(1, parseInt(pageParam, 10)) : 1;
-    const offset = (page - 1) * limit;
-
-    const { rows, total } = await fetchAllResponses({ limit, offset });
+    const { rows, total } = await fetchResponsePagination(page, limit);
 
     res.json({ status: "ok", data: rows, total, page, pageSize: limit });
   } catch (err: any) {

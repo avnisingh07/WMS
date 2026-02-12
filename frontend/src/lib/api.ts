@@ -4,7 +4,7 @@
  * Scanner / Vision service (QR camera, start/stop scanning)
  * This runs independently from FMS
  */
-const SCANNER_API = "http://localhost:8000";
+const SCANNER_API = "http://10.74.77.26:8000";
 
 /**
  * Fleet Management System (FMS)
@@ -12,7 +12,7 @@ const SCANNER_API = "http://localhost:8000";
  * ⚠️ Confirm port if different in your setup
  */
 // const FMS_BACKEND_API = "http://localhost:4005";
-const FMS_API = "http://localhost:8056";
+const FMS_API = "http://10.74.77.26:8056";
 
 /* ==================== SCANNER CONTROL ==================== */
 
@@ -50,8 +50,8 @@ export const fetchStats = async () => {
 
 /* ==================== WMS / WMS DB ==================== */
 
-export const fetchInventory = async (page = 1, limit = 50) => {
-  const url = `${SCANNER_API}/api/wms/inventory?page=${page}&limit=${limit}`;
+export const fetchInventory = async (page = 1, limit = 20) => {
+  const url = `${SCANNER_API}/api/wms/inventory?page=${page}&limit=${20}`;
   const res = await fetch(url);
 
   if (!res.ok) {

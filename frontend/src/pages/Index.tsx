@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { QrCode, Fingerprint, Activity, Clock } from "lucide-react";
+import { v4 as uuidv4 } from "uuid";
 
 import {
   sendActionToFMS,
@@ -24,6 +25,13 @@ type FMSResponsePayload = {
   robotId: string;
   status: string;
   message?: string;
+};
+
+const generateId = () => {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return uuidv4();
 };
 
 const Index = () => {
@@ -85,7 +93,7 @@ const Index = () => {
   const handleLocalScan = useCallback(
     (data: string) => {
       const scan: ScanEntry = {
-        id: crypto.randomUUID(),
+        id: generateId(),
         timestamp: new Date(),
         type: "QR",
         data,
@@ -131,12 +139,12 @@ const Index = () => {
     setSelectedStation(stationId);
 
     const task: WMSTaskPayload = {
-      task_id: `T-${Date.now()}`,
+      task_id: generateId(),
       action: "MOVE",
       target: { stationId },
       priority: 1,
     };
-
+    
     setPendingTask(task);
     setActionStatus("idle");
   };
@@ -149,25 +157,31 @@ const Index = () => {
     return;
   }
 
+  const taskToSend: WMSTaskPayload = {
+    ...pendingTask,
+    task_id: generateId(),
+  };
+
   try {
     // 🔴 RESET STATE FIRST
     setActionStatus("sending");
+    setPendingTask(taskToSend);
 
-    console.log("➡️ Sending payload to FMS:", pendingTask);
+    console.log("➡️ Sending payload to FMS:", taskToSend);
 
-    const fmsResponse = await sendActionToFMS(pendingTask);
+    const fmsResponse = await sendActionToFMS(taskToSend);
     console.log("FMS response:", fmsResponse);
 
     const wmsResponsePayload: FMSResponsePayload = {
-      task_id: pendingTask.task_id,
-      station: pendingTask.target.stationId,
+      task_id: taskToSend.task_id,
+      station: taskToSend.target.stationId,
       robotName: fmsResponse?.robotName || "UNKNOWN",
       robotId: fmsResponse?.robotId || "UNKNOWN",
       status: fmsResponse?.status || "PENDING",
       message: fmsResponse?.message || "",
     };
 
-    const saveResponse = await fetch("http://localhost:8000/api/wms/response", {
+    const saveResponse = await fetch("http://10.74.77.26:8000/api/wms/response", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -188,10 +202,10 @@ const Index = () => {
 
     setScans((prev) => [
       {
-        id: crypto.randomUUID(),
+        id: generateId(),
         timestamp: new Date(),
         type: "DISPATCH",
-        data: pendingTask.target.stationId,
+        data: taskToSend.target.stationId,
       },
       ...prev,
     ]);
@@ -203,16 +217,14 @@ const Index = () => {
     }, 1500);
   } catch (err) {
     console.error("Dispatch failed:", err);
-    if (pendingTask) {
-      setLastFmsResponse({
-        task_id: pendingTask.task_id,
-        station: pendingTask.target.stationId,
-        robotName: "UNKNOWN",
-        robotId: "UNKNOWN",
-        status: "ERROR",
-        message: err instanceof Error ? err.message : "Dispatch failed",
-      });
-    }
+    setLastFmsResponse({
+      task_id: taskToSend.task_id,
+      station: taskToSend.target.stationId,
+      robotName: "UNKNOWN",
+      robotId: "UNKNOWN",
+      status: "ERROR",
+      message: err instanceof Error ? err.message : "Dispatch failed",
+    });
     setActionStatus("error");
   }
 };

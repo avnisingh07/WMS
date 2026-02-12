@@ -22,7 +22,7 @@ export default function Inventory() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(50);
+    const [pageSize, setPageSize] = useState(25);
     const [total, setTotal] = useState(0);
     const [search, setSearch] = useState("");
     const [searchInput, setSearchInput] = useState("");
@@ -164,13 +164,13 @@ export default function Inventory() {
         }, {} as Record<string, number>);
 
         return {
-            total: rows.length,
+            total: total,  // Total records in database, not just current page
             filtered: processedRows.length,
             statusCounts,
             uniqueRobots: new Set(rows.map(r => r.robotId)).size,
             uniqueStations: new Set(rows.map(r => r.station)).size,
         };
-    }, [rows, processedRows]);
+    }, [rows, processedRows, total]);
 
     // Sorting handler
     const handleSort = (field: SortField) => {
