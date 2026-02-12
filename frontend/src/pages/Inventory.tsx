@@ -55,15 +55,15 @@ export default function Inventory() {
         return () => clearTimeout(timer);
     }, [searchInput]);
 
-    const loadPage = useCallback(async (p: number, size: number) => {
+    const loadPage = useCallback(async (pageNumber: number, limit: number) => {
         setLoading(true);
         setError(null);
         try {
-            const { rows: fetched, total: t } = await fetchInventory(p, size);
+            const { rows: fetched, total: t } = await fetchInventory(pageNumber, limit);
             setRows(fetched as InventoryRow[]);
             setTotal(t as number);
-            setPage(p);
-            setPageSize(size);
+            setPage(pageNumber);
+            setPageSize(limit);
         } catch (e: any) {
             setError(e.message || "Failed to load inventory");
             showToast(e.message || "Failed to load inventory", "error");
@@ -465,13 +465,13 @@ export default function Inventory() {
                 </div>
 
                 {/* Status Distribution */}
-                <div className="flex gap-2 mb-4 flex-wrap">
+                {/* <div className="flex gap-2 mb-4 flex-wrap">
                     {Object.entries(stats.statusCounts).map(([status, count]) => (
                         <div key={status} className={`px-3 py-1.5 rounded-md text-sm font-medium border shadow-sm transition-all ${getStatusStyle(status)}`}>
                             {status}: <span className="font-semibold">{count}</span>
                         </div>
                     ))}
-                </div>
+                </div> */}
             </div>
 
             {/* Filters and Controls */}

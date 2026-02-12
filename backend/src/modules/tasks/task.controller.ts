@@ -106,7 +106,7 @@ export async function saveResponse(req: Request, res: Response) {
 export async function getInventory(req: Request, res: Response) {
   try {
     // Default to 25 records per page for optimal network performance
-    const limit = req.query.limit ? Math.min(Number(req.query.limit), 100) : 25;
+    const limit = req.query.limit ? Math.min(Number(req.query.limit)) : 25;
     const page = req.query.page ? Math.max(1, Number(req.query.page)) : 1;
 
     const { rows, total } = await fetchResponsePagination(page, limit);
