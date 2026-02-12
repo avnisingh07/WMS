@@ -58,7 +58,7 @@ export const ControlPanel = ({
   useEffect(() => {
     if (!scans.length) return;
 
-    const latest = scans[scans.length - 1];
+    const latest = scans[0];
     let data;
 
     if (typeof latest.data === "string") {
@@ -239,6 +239,7 @@ export const ControlPanel = ({
           <select
             value={StationID}
             onChange={(e) => {
+              e.preventDefault();
               const value = e.target.value;
               setStationID(value);
               onStationChange(value);
