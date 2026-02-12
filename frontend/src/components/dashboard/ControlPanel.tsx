@@ -239,6 +239,7 @@ export const ControlPanel = ({
           <select
             value={StationID}
             onChange={(e) => {
+              e.preventDefault();
               const value = e.target.value;
               setStationID(value);
               onStationChange(value);

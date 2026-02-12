@@ -55,14 +55,14 @@ export default function Inventory() {
         return () => clearTimeout(timer);
     }, [searchInput]);
 
-    const loadPage = useCallback(async (page: number, limit: number) => {
+    const loadPage = useCallback(async (pageNumber: number, limit: number) => {
         setLoading(true);
         setError(null);
         try {
-            const { rows: fetched, total: t } = await fetchInventory(page, limit);
+            const { rows: fetched, total: t } = await fetchInventory(pageNumber, limit);
             setRows(fetched as InventoryRow[]);
             setTotal(t as number);
-            setPage(page);
+            setPage(pageNumber);
             setPageSize(limit);
         } catch (e: any) {
             setError(e.message || "Failed to load inventory");

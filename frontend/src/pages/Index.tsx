@@ -43,6 +43,7 @@ const Index = () => {
 
   const [selectedStation, setSelectedStation] = useState<string | null>(null);
   const [pendingTask, setPendingTask] = useState<WMSTaskPayload | null>(null);
+  
 
   const [lastScan, setLastScan] =
     useState<{ type: ScanEntry["type"]; data: string } | undefined>();
@@ -56,7 +57,8 @@ const Index = () => {
   const [lastFmsResponse, setLastFmsResponse] =
     useState<FMSResponsePayload | null>(null);
 
-  const uniqueCodes = new Set(scans.map((s) => s.data)).size;
+  const uniqueCodes = new Set(scans.filter(s => s.type === "QR").map(s => s.data)).size;
+
 
   /* -------------------- UPTIME -------------------- */
   const formatUptime = useCallback((startTime: Date) => {
@@ -236,8 +238,8 @@ const Index = () => {
     <div className="min-h-screen bg-background">
       <main className="w-full px-6 py-8">
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Total Scans" value={scans.filter((scan)=> scan.type==="QR").length} icon={<QrCode />} />
-          <StatCard title="Unique Codes" value={uniqueCodes} icon={<Fingerprint />} />
+          <StatCard title="Total Scans" value={scans.filter(scan => scan.type === "QR").length} icon={<QrCode />} />
+          <StatCard title="Unique Codes" value={uniqueCodes}  icon={<Fingerprint />} />
           <StatCard
             title="System Status"
             value={isScanning ? "Running" : "Stopped"}
