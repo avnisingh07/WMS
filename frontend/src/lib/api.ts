@@ -50,8 +50,8 @@ export const fetchStats = async () => {
 
 /* ==================== WMS / WMS DB ==================== */
 
-export const fetchInventory = async (page = 1, limit = 20) => {
-  const url = `${SCANNER_API}/api/wms/inventory?page=${page}&limit=${20}`;
+export const fetchInventory = async (page = 1, limit = 25) => {
+  const url = `${SCANNER_API}/api/wms/inventory?page=${page}&limit=${limit}`;
   const res = await fetch(url);
 
   if (!res.ok) {
