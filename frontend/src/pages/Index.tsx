@@ -156,7 +156,7 @@ const Index = () => {
     console.warn("No task to send");
     return;
   }
-
+    {console.log("hjghjjhghj",scans[0].type)}
   const taskToSend: WMSTaskPayload = {
     ...pendingTask,
     task_id: generateId(),
@@ -232,10 +232,11 @@ const Index = () => {
 
   /* -------------------- UI -------------------- */
   return (
+
     <div className="min-h-screen bg-background">
       <main className="w-full px-6 py-8">
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Total Scans" value={scans.length} icon={<QrCode />} />
+          <StatCard title="Total Scans" value={scans.filter((scan)=> scan.type==="QR").length} icon={<QrCode />} />
           <StatCard title="Unique Codes" value={uniqueCodes} icon={<Fingerprint />} />
           <StatCard
             title="System Status"
