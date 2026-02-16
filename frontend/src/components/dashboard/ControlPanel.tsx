@@ -2,7 +2,6 @@ import {
   Play,
   Square,
   RotateCcw,
-  Settings,
   Send,
   MapPin,
   Activity,
@@ -14,7 +13,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
 
 export type ActionStatus = "idle" | "sending" | "sent" | "error";
 
@@ -37,7 +35,6 @@ interface ControlPanelProps {
   onReset: () => void;
   onSendAction: () => void;
   onStationChange: (stationId: string) => void;
-  scans: any[];
 }
 
 export const ControlPanel = ({
@@ -51,49 +48,8 @@ export const ControlPanel = ({
   onReset,
   onSendAction,
   onStationChange,
-  scans
 }: ControlPanelProps) => {
-  const [StationID, setStationID] = useState<string>("");
-
-  useEffect(() => {
-    if (!scans.length) return;
-
-    const latest = scans[0];
-    let data;
-
-    if (typeof latest.data === "string") {
-      try {
-        data = JSON.parse(latest.data);
-      } catch {
-        console.debug("Attempting to parse as JS object literal...");
-        try {
-          data = Function(`return (${latest.data})`)();
-        } catch {
-          console.debug("Not a JS object, treating as plain station string:", latest.data);
-          // If it's just a plain station ID (e.g., "ST01"), wrap it
-          if (typeof latest.data === "string" && latest.data.match(/^ST\d+$/i)) {
-            data = { stationId: latest.data };
-          } else {
-            // Unknown format, silently skip
-            return;
-          }
-        }
-      }
-    } else {
-      data = latest.data;
-    }
-
-    console.debug("Parsed station ID:", data?.stationId);
-    if (data && data.stationId) {
-      setStationID(data.stationId);
-    }
-  }, [scans]);
-
-  useEffect(() => {
-    if (selectedStation) {
-      setStationID(selectedStation);
-    }
-  }, [selectedStation]);
+  const stationId = selectedStation ?? "";
 
   return (
     <div className="flex h-full flex-col gap-4 rounded-xl border border-border/50 bg-gradient-to-br from-card to-card/80 p-6 shadow-xl backdrop-blur-sm">
@@ -104,15 +60,12 @@ export const ControlPanel = ({
             <Zap className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h2 className="text-lg font-bold tracking-tight">
-              Control Panel
-            </h2>
+            <h2 className="text-lg font-bold tracking-tight">Control Panel</h2>
             <p className="text-xs text-muted-foreground">System Operations</p>
           </div>
         </div>
-        
       </div>
-            
+
       {/* FMS Status Card - Enhanced */}
       <div
         className={cn(
@@ -162,14 +115,16 @@ export const ControlPanel = ({
             )}
           </div>
         </div>
-        
+
         {/* Subtle gradient overlay */}
-        <div className={cn(
-          "absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100",
-          fmsStatus === "online"
-            ? "bg-gradient-to-r from-transparent via-emerald-500/5 to-transparent"
-            : "bg-gradient-to-r from-transparent via-rose-500/5 to-transparent"
-        )} />
+        <div
+          className={cn(
+            "absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100",
+            fmsStatus === "online"
+              ? "bg-gradient-to-r from-transparent via-emerald-500/5 to-transparent"
+              : "bg-gradient-to-r from-transparent via-rose-500/5 to-transparent"
+          )}
+        />
       </div>
 
       {/* Scanner Controls - Improved layout */}
@@ -187,15 +142,17 @@ export const ControlPanel = ({
             variant="outline"
             className={cn(
               "group relative h-24 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200",
-              !isScanning 
-                ? "border-emerald-500/40 bg-emerald-500/5 text-gray-500 hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-black hover:shadow-lg hover:shadow-emerald-500/20" 
+              !isScanning
+                ? "border-emerald-500/40 bg-emerald-500/5 text-gray-500 hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-black hover:shadow-lg hover:shadow-emerald-500/20"
                 : "border-border/50 opacity-50"
             )}
           >
-            <Play className={cn(
-              "h-6 w-6 transition-transform duration-200",
-              !isScanning && "group-hover:scale-110"
-            )} />
+            <Play
+              className={cn(
+                "h-6 w-6 transition-transform duration-200",
+                !isScanning && "group-hover:scale-110"
+              )}
+            />
             <span className="text-xs font-semibold">Start Scan</span>
           </Button>
 
@@ -205,15 +162,17 @@ export const ControlPanel = ({
             variant="outline"
             className={cn(
               "group relative h-24 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200",
-              isScanning 
-                ? "border-rose-500/40 bg-rose-500/5 text-gray-500 hover:border-rose-500 hover:bg-rose-500/15 hover:shadow-lg hover:text-black hover:shadow-rose-500/20" 
+              isScanning
+                ? "border-rose-500/40 bg-rose-500/5 text-gray-500 hover:border-rose-500 hover:bg-rose-500/15 hover:shadow-lg hover:text-black hover:shadow-rose-500/20"
                 : "border-border/50 opacity-50"
             )}
           >
-            <Square className={cn(
-              "h-6 w-6 transition-transform duration-200",
-              isScanning && "group-hover:scale-110"
-            )} />
+            <Square
+              className={cn(
+                "h-6 w-6 transition-transform duration-200",
+                isScanning && "group-hover:scale-110"
+              )}
+            />
             <span className="text-xs font-semibold">Stop Scan</span>
           </Button>
 
@@ -237,28 +196,26 @@ export const ControlPanel = ({
 
         <div className="relative">
           <select
-            value={StationID}
+            value={stationId}
             onChange={(e) => {
               e.preventDefault();
-              const value = e.target.value;
-              setStationID(value);
-              onStationChange(value);
+              onStationChange(e.target.value);
             }}
             className={cn(
               "w-full appearance-none rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
               "hover:bg-background/80 hover:shadow-md",
               "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
-              StationID ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
+              stationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
             )}
           >
             <option value="" disabled>
               Select a station...
             </option>
             {Array.from({ length: 10 }, (_, i) => {
-              const stationId = `ST${String(i + 1).padStart(2, "0")}`;
+              const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
               return (
-                <option key={stationId} value={stationId}>
-                  {stationId}
+                <option key={optionStationId} value={optionStationId}>
+                  {optionStationId}
                 </option>
               );
             })}
@@ -266,11 +223,11 @@ export const ControlPanel = ({
           <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         </div>
 
-        {StationID && (
+        {stationId && (
           <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary shadow-sm animate-in fade-in slide-in-from-top-1 duration-200">
             <CheckCircle2 className="h-4 w-4" />
             <span>
-              Target: <span className="font-bold">{StationID}</span>
+              Target: <span className="font-bold">{stationId}</span>
             </span>
           </div>
         )}
@@ -282,7 +239,7 @@ export const ControlPanel = ({
         disabled={
           fmsStatus !== "online" ||
           actionStatus === "sending" ||
-          (!StationID && actionStatus !== "error")
+          (!stationId && actionStatus !== "error")
         }
         className={cn(
           "group relative h-14 w-full gap-3 overflow-hidden text-base font-bold shadow-lg transition-all duration-300",
@@ -300,7 +257,7 @@ export const ControlPanel = ({
           {actionStatus === "sent" && <CheckCircle2 className="h-5 w-5" />}
           {actionStatus === "error" && <AlertCircle className="h-5 w-5" />}
           {actionStatus === "idle" && <Send className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />}
-          
+
           <span>
             {actionStatus === "idle" && "Send Action to FMS"}
             {actionStatus === "sending" && "Sending Action..."}
@@ -308,7 +265,7 @@ export const ControlPanel = ({
             {actionStatus === "error" && "Retry Action"}
           </span>
         </div>
-        
+
         {/* Animated gradient overlay */}
         <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
       </Button>

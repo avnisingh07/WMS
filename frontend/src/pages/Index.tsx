@@ -267,7 +267,6 @@ const Index = () => {
             onReset={handleReset}
             onSendAction={handleSendAction}
             onStationChange={handleStationChange}
-            scans={scans}
           />
         </div>
 
