@@ -82,7 +82,7 @@ export interface WMSTaskPayload {
 
 export const sendActionToFMS = async (task: WMSTaskPayload) => {
   const res = await fetch(
-    `http://localhost:8056/api/v1/wms/execute_task`,
+    `${FMS_API}/api/v1/wms/execute_task`,
     {
       method: "POST",
       headers: {
@@ -98,6 +98,43 @@ export const sendActionToFMS = async (task: WMSTaskPayload) => {
   }
 
   return res.json(); // ← THIS IS CRITICAL
+};
+
+export interface WMSProductionTaskPayload {
+  task_id: string;
+  action: string;
+  target: {
+    pickStationId: string;
+    dropStationId: string;
+  };
+  priority: number;
+}
+
+export const sendProductionActionToFMS = async (task: WMSProductionTaskPayload) => {
+
+  /* ---- FLATTEN PAYLOAD FOR FMS CONTRACT ---- */
+  const payload = {
+    task_id: task.task_id,
+    action: "PICK_DROP", // Ensure correct action type
+    pickStationId: task.target.pickStationId,
+    dropStationId: task.target.dropStationId,
+    priority: task.priority,
+  };
+
+  console.log("➡️ Sending flattened payload to FMS:", payload);
+
+  const res = await fetch(`${FMS_API}/api/v1/fleet/tasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`FMS rejected production task: ${errorText}`);
+  }
+
+  return res.json();
 };
 
 export const createTaskInWMS = async (

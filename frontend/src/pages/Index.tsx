@@ -4,8 +4,10 @@ import { v4 as uuidv4 } from "uuid";
 
 import {
   sendActionToFMS,
+  sendProductionActionToFMS,
   checkFMSHealth,
   WMSTaskPayload,
+  WMSProductionTaskPayload,
   createTaskInWMS,
 } from "@/lib/api";
 
@@ -13,7 +15,7 @@ import { buildTaskFromQR } from "@/lib/qrTaskBuilder";
 
 import { StatCard } from "@/components/dashboard/StatCard";
 import { CameraFeed } from "@/components/dashboard/CameraFeed";
-import { ControlPanel } from "@/components/dashboard/ControlPanel";
+import { ControlPanel, OperationMode } from "@/components/dashboard/ControlPanel";
 import { ScanLogTable, ScanEntry } from "@/components/dashboard/ScanLogTable";
 
 type ActionStatus = "idle" | "sending" | "sent" | "error";
@@ -42,6 +44,9 @@ const Index = () => {
   const [uptime, setUptime] = useState("00:00:00");
 
   const [selectedStation, setSelectedStation] = useState<string | null>(null);
+  const [operationMode, setOperationMode] = useState<OperationMode>("test");
+  const [selectedPickStation, setSelectedPickStation] = useState<string | null>(null);
+  const [selectedDropStation, setSelectedDropStation] = useState<string | null>(null);
   const [pendingTask, setPendingTask] = useState<WMSTaskPayload | null>(null);
   
 
@@ -107,11 +112,13 @@ const Index = () => {
       const task = buildTaskFromQR(data);
       if (!task) return;
 
-      setPendingTask(task);
-      setSelectedStation(task.target.stationId);
+      if (operationMode === "test") {
+        setPendingTask(task);
+        setSelectedStation(task.target.stationId);
+      }
       setActionStatus("idle");
     },
-    [buildTaskFromQR]
+    [operationMode]
   );
 
   /* -------------------- CONTROLS -------------------- */
@@ -132,104 +139,185 @@ const Index = () => {
     setLastScan(undefined);
 
     setPendingTask(null);
+    setOperationMode("test");
     setSelectedStation(null);
+    setSelectedPickStation(null);
+    setSelectedDropStation(null);
     setActionStatus("idle");
   };
 
-  /* -------------------- MANUAL STATION SELECT -------------------- */
-  const handleStationChange = async (stationId: string) => {
-    setSelectedStation(stationId);
+  const buildTask = (stationId: string): WMSTaskPayload => ({
+    task_id: generateId(),
+    action: "MOVE",
+    target: { stationId },
+    priority: 1,
+  });
 
-    const task: WMSTaskPayload = {
-      task_id: generateId(),
-      action: "MOVE",
-      target: { stationId },
-      priority: 1,
-    };
-    
-    setPendingTask(task);
+  const handleOperationModeChange = (mode: OperationMode) => {
+    setOperationMode(mode);
+    setActionStatus("idle");
+
+    if (mode === "test") {
+      if (selectedStation) {
+        setPendingTask(buildTask(selectedStation));
+      } else {
+        setPendingTask(null);
+      }
+      return;
+    }
+
+    if (selectedPickStation && selectedDropStation) {
+      // Keep a pending task for UI parity; production dispatch builds a dedicated 2-station payload.
+      setPendingTask(buildTask(selectedDropStation));
+    } else {
+      setPendingTask(null);
+    }
+  };
+
+  /* -------------------- MANUAL STATION SELECT -------------------- */
+  const handleStationChange = (stationId: string) => {
+    setSelectedStation(stationId);
+    if (operationMode === "test") {
+      setPendingTask(buildTask(stationId));
+    }
+    setActionStatus("idle");
+  };
+
+  const handlePickStationChange = (stationId: string) => {
+    setSelectedPickStation(stationId);
+    if (operationMode === "production") {
+      if (stationId && selectedDropStation) {
+        setPendingTask(buildTask(selectedDropStation));
+      } else {
+        setPendingTask(null);
+      }
+    }
+    setActionStatus("idle");
+  };
+
+  const handleDropStationChange = (stationId: string) => {
+    setSelectedDropStation(stationId);
+    if (operationMode === "production") {
+      if (selectedPickStation && stationId) {
+        setPendingTask(buildTask(stationId));
+      } else {
+        setPendingTask(null);
+      }
+    }
     setActionStatus("idle");
   };
 
 
   /* -------------------- SEND ACTION -------------------- */
   const handleSendAction = async () => {
-  if (!pendingTask) {
-    console.warn("No task to send");
-    return;
-  }
+    const isProduction = operationMode === "production";
 
-  const taskToSend: WMSTaskPayload = {
-    ...pendingTask,
-    task_id: generateId(),
-  };
-
-  try {
-    // 🔴 RESET STATE FIRST
-    setActionStatus("sending");
-    setPendingTask(taskToSend);
-
-    console.log("➡️ Sending payload to FMS:", taskToSend);
-
-    const fmsResponse = await sendActionToFMS(taskToSend);
-    console.log("FMS response:", fmsResponse);
-
-    const wmsResponsePayload: FMSResponsePayload = {
-      task_id: taskToSend.task_id,
-      station: taskToSend.target.stationId,
-      robotName: fmsResponse?.robotName || "UNKNOWN",
-      robotId: fmsResponse?.robotId || "UNKNOWN",
-      status: fmsResponse?.status || "PENDING",
-      message: fmsResponse?.message || "",
-    };
-
-    const saveResponse = await fetch("http://10.74.77.26:8000/api/wms/response", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        response: wmsResponsePayload,
-      }),
-    });
-
-    if (!saveResponse.ok) {
-      const errorData = await saveResponse.json();
-      console.error("Failed to save response:", errorData);
-    } else {
-      console.log("Response saved successfully");
+    if (!isProduction && !pendingTask) {
+      console.warn("No task to send");
+      return;
     }
 
-    setLastFmsResponse(wmsResponsePayload);
+    if (isProduction && (!selectedPickStation || !selectedDropStation)) {
+      console.warn("Pick and drop stations are required for production mode");
+      return;
+    }
 
-    setScans((prev) => [
-      {
-        id: generateId(),
-        timestamp: new Date(),
-        type: "DISPATCH",
-        data: taskToSend.target.stationId,
-      },
-      ...prev,
-    ]);
+    const testTaskToSend: WMSTaskPayload | null = !isProduction && pendingTask
+      ? {
+          ...pendingTask,
+          task_id: generateId(),
+        }
+      : null;
 
-    setActionStatus("sent");
+    const productionTaskToSend: WMSProductionTaskPayload | null =
+      isProduction && selectedPickStation && selectedDropStation
+        ? {
+            task_id: generateId(),
+            action: "MOVE",
+            target: {
+              pickStationId: selectedPickStation,
+              dropStationId: selectedDropStation,
+            },
+            priority: 1,
+          }
+        : null;
 
-    setTimeout(() => {
-      setActionStatus("idle");
-    }, 1500);
-  } catch (err) {
-    console.error("Dispatch failed:", err);
-    setLastFmsResponse({
-      task_id: taskToSend.task_id,
-      station: taskToSend.target.stationId,
-      robotName: "UNKNOWN",
-      robotId: "UNKNOWN",
-      status: "ERROR",
-      message: err instanceof Error ? err.message : "Dispatch failed",
-    });
-    setActionStatus("error");
-  }
-};
+    const stationLabel = isProduction && selectedPickStation && selectedDropStation
+      ? `${selectedPickStation} -> ${selectedDropStation}`
+      : testTaskToSend?.target.stationId || "UNKNOWN";
+
+    const taskId = productionTaskToSend?.task_id || testTaskToSend?.task_id || generateId();
+
+    try {
+      setActionStatus("sending");
+      if (testTaskToSend) {
+        setPendingTask(testTaskToSend);
+      }
+
+      const taskPayload = productionTaskToSend || testTaskToSend;
+      console.log("➡️ Sending payload to FMS:", taskPayload);
+
+      const fmsResponse = productionTaskToSend
+        ? await sendProductionActionToFMS(productionTaskToSend)
+        : await sendActionToFMS(testTaskToSend as WMSTaskPayload);
+      console.log("FMS response:", fmsResponse);
+
+      const wmsResponsePayload: FMSResponsePayload = {
+        task_id: taskId,
+        station: stationLabel,
+        robotName: fmsResponse?.robotName || "UNKNOWN",
+        robotId: fmsResponse?.robotId || "UNKNOWN",
+        status: fmsResponse?.status || "PENDING",
+        message: fmsResponse?.message || "",
+      };
+
+      const saveResponse = await fetch("http://10.74.77.26:8000/api/wms/response", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          response: wmsResponsePayload,
+        }),
+      });
+
+      if (!saveResponse.ok) {
+        const errorData = await saveResponse.json();
+        console.error("Failed to save response:", errorData);
+      } else {
+        console.log("Response saved successfully");
+      }
+
+      setLastFmsResponse(wmsResponsePayload);
+
+      setScans((prev) => [
+        {
+          id: generateId(),
+          timestamp: new Date(),
+          type: "DISPATCH",
+          data: stationLabel,
+        },
+        ...prev,
+      ]);
+
+      setActionStatus("sent");
+
+      setTimeout(() => {
+        setActionStatus("idle");
+      }, 1500);
+    } catch (err) {
+      console.error("Dispatch failed:", err);
+      setLastFmsResponse({
+        task_id: taskId,
+        station: stationLabel,
+        robotName: "UNKNOWN",
+        robotId: "UNKNOWN",
+        status: "ERROR",
+        message: err instanceof Error ? err.message : "Dispatch failed",
+      });
+      setActionStatus("error");
+    }
+  };
 
 
   /* -------------------- UI -------------------- */
@@ -260,13 +348,19 @@ const Index = () => {
             isScanning={isScanning}
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
+            operationMode={operationMode}
             selectedStation={selectedStation}
+            selectedPickStation={selectedPickStation}
+            selectedDropStation={selectedDropStation}
             lastFmsResponse={lastFmsResponse}
             onStart={handleStart}
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
+            onOperationModeChange={handleOperationModeChange}
             onStationChange={handleStationChange}
+            onPickStationChange={handlePickStationChange}
+            onDropStationChange={handleDropStationChange}
           />
         </div>
 
