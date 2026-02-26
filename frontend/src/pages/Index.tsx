@@ -254,41 +254,55 @@ const Index = () => {
         setPendingTask(testTaskToSend);
       }
 
-      const taskPayload = productionTaskToSend || testTaskToSend;
-      console.log("➡️ Sending payload to FMS:", taskPayload);
+      let uiResponsePayload: FMSResponsePayload;
 
-      const fmsResponse = productionTaskToSend
-        ? await sendProductionActionToFMS(productionTaskToSend)
-        : await sendActionToFMS(testTaskToSend as WMSTaskPayload);
-      console.log("FMS response:", fmsResponse);
+      if (productionTaskToSend) {
+        console.log("➡️ Creating production task in WMS:", productionTaskToSend);
+        await sendProductionActionToFMS(productionTaskToSend);
 
-      const wmsResponsePayload: FMSResponsePayload = {
-        task_id: taskId,
-        station: stationLabel,
-        robotName: fmsResponse?.robotName || "UNKNOWN",
-        robotId: fmsResponse?.robotId || "UNKNOWN",
-        status: fmsResponse?.status || "PENDING",
-        message: fmsResponse?.message || "",
-      };
-
-      const saveResponse = await fetch("http://10.74.77.26:8000/api/wms/response", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          response: wmsResponsePayload,
-        }),
-      });
-
-      if (!saveResponse.ok) {
-        const errorData = await saveResponse.json();
-        console.error("Failed to save response:", errorData);
+        uiResponsePayload = {
+          task_id: taskId,
+          station: stationLabel,
+          robotName: "N/A",
+          robotId: "N/A",
+          status: "CREATED",
+          message: "Production task created",
+        };
       } else {
-        console.log("Response saved successfully");
+        console.log("➡️ Sending test payload to FMS via WMS backend:", testTaskToSend);
+        const fmsResponse = await sendActionToFMS(testTaskToSend as WMSTaskPayload);
+        console.log("FMS response:", fmsResponse);
+
+        const wmsResponsePayload: FMSResponsePayload = {
+          task_id: taskId,
+          station: stationLabel,
+          robotName: fmsResponse?.robotName || "UNKNOWN",
+          robotId: fmsResponse?.robotId || "UNKNOWN",
+          status: fmsResponse?.status || "PENDING",
+          message: fmsResponse?.message || "",
+        };
+
+        const saveResponse = await fetch("http://10.74.77.26:8000/api/wms/response", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            response: wmsResponsePayload,
+          }),
+        });
+
+        if (!saveResponse.ok) {
+          const errorData = await saveResponse.json();
+          console.error("Failed to save response:", errorData);
+        } else {
+          console.log("Response saved successfully");
+        }
+
+        uiResponsePayload = wmsResponsePayload;
       }
 
-      setLastFmsResponse(wmsResponsePayload);
+      setLastFmsResponse(uiResponsePayload);
 
       setScans((prev) => [
         {

@@ -1,23 +1,14 @@
 /* ==================== API BASES ==================== */
 
 /**
- * Scanner / Vision service (QR camera, start/stop scanning)
- * This runs independently from FMS
+ * WMS backend (scanner + WMS APIs + FMS proxy)
  */
-const SCANNER_API = "http://10.74.77.26:8000";
-
-/**
- * Fleet Management System (FMS)
- * Handles navigation, stations, robots
- * ⚠️ Confirm port if different in your setup
- */
-// const FMS_BACKEND_API = "http://localhost:4005";
-const FMS_API = "http://10.74.77.26:8056";
+const WMS_API = "http://10.74.77.26:8000";
 
 /* ==================== SCANNER CONTROL ==================== */
 
 export const startScanning = async () => {
-  const res = await fetch(`${SCANNER_API}/start`, {
+  const res = await fetch(`${WMS_API}/start`, {
     method: "POST",
   });
 
@@ -27,7 +18,7 @@ export const startScanning = async () => {
 };
 
 export const stopScanning = async () => {
-  const res = await fetch(`${SCANNER_API}/stop`, {
+  const res = await fetch(`${WMS_API}/stop`, {
     method: "POST",
   });
 
@@ -39,7 +30,7 @@ export const stopScanning = async () => {
 /* ==================== SCANNER STATS ==================== */
 
 export const fetchStats = async () => {
-  const res = await fetch(`${SCANNER_API}/stats`);
+  const res = await fetch(`${WMS_API}/stats`);
 
   if (!res.ok) {
     throw new Error("Failed to fetch stats");
@@ -48,10 +39,10 @@ export const fetchStats = async () => {
   return res.json();
 };
 
-/* ==================== WMS / WMS DB ==================== */
+/* ==================== WMS / WMS DB Test ==================== */
 
 export const fetchInventory = async (page = 1, limit = 25) => {
-  const url = `${SCANNER_API}/api/wms/inventory?page=${page}&limit=${limit}`;
+  const url = `${WMS_API}/api/wms/inventory?page=${page}&limit=${limit}`;
   const res = await fetch(url);
 
   if (!res.ok) {
@@ -64,6 +55,25 @@ export const fetchInventory = async (page = 1, limit = 25) => {
   return { rows: json.data ?? [], total: json.total ?? 0, page: json.page ?? page, pageSize: json.pageSize ?? limit };
 };
 
+export const fetchProductionInventory = async (page = 1, limit = 25) => {
+  const url = `${WMS_API}/api/wms/production/inventory?page=${page}&limit=${limit}`;
+  const res = await fetch(url);
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to fetch production inventory: ${text}`);
+  }
+
+  const json = await res.json();
+
+  return {
+    rows: json.data ?? [],
+    total: json.total ?? 0,
+    page: json.page ?? page,
+    pageSize: json.pageSize ?? limit,
+  };
+};
+
 /* ==================== WMS → FMS TASK ==================== */
 
 /**
@@ -71,6 +81,10 @@ export const fetchInventory = async (page = 1, limit = 25) => {
  * POST /api/v1/wms/execute_task
  * in the FMS backend
  */
+
+
+//Test task payload structure - this is what the frontend sends to the WMS backend, which then forwards to FMS
+// Note: For production tasks, we have a different payload structure to accommodate pick/drop stations, so see WMSProductionTaskPayload and sendProductionActionToFMS below.
 export interface WMSTaskPayload {
   task_id: string;
   action: string;
@@ -80,17 +94,16 @@ export interface WMSTaskPayload {
   priority: number;
 }
 
+
+// This function sends a task to the WMS backend, which then forwards it to FMS. The WMS backend will also create a task record in the WMS database and log the action. The frontend can use this function to create tasks that are executed by FMS.
 export const sendActionToFMS = async (task: WMSTaskPayload) => {
-  const res = await fetch(
-    `${FMS_API}/api/v1/wms/execute_task`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(task),
-    }
-  );
+  const res = await fetch(`${WMS_API}/api/wms/tasks/execute`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(task),
+  });
 
   if (!res.ok) {
     const errorText = await res.text();
@@ -100,6 +113,9 @@ export const sendActionToFMS = async (task: WMSTaskPayload) => {
   return res.json(); // ← THIS IS CRITICAL
 };
 
+
+//Production task has different target structure, so we define a separate payload type and function
+//Note: We could also make the target structure more flexible to accommodate both types of tasks, but for clarity we keep them separate for now.
 export interface WMSProductionTaskPayload {
   task_id: string;
   action: string;
@@ -110,37 +126,32 @@ export interface WMSProductionTaskPayload {
   priority: number;
 }
 
+
+// Production task payload structure - frontend sends to WMS backend, WMS stores task in production table.
 export const sendProductionActionToFMS = async (task: WMSProductionTaskPayload) => {
+  console.log("➡️ Sending production payload via WMS backend:", task);
 
-  /* ---- FLATTEN PAYLOAD FOR FMS CONTRACT ---- */
-  const payload = {
-    task_id: task.task_id,
-    action: "PICK_DROP", // Ensure correct action type
-    pickStationId: task.target.pickStationId,
-    dropStationId: task.target.dropStationId,
-    priority: task.priority,
-  };
-
-  console.log("➡️ Sending flattened payload to FMS:", payload);
-
-  const res = await fetch(`${FMS_API}/api/v1/fleet/tasks`, {
+  const res = await fetch(`${WMS_API}/api/wms/tasks/production`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(task),
   });
 
   if (!res.ok) {
     const errorText = await res.text();
-    throw new Error(`FMS rejected production task: ${errorText}`);
+    throw new Error(`Production task creation failed: ${errorText}`);
   }
 
   return res.json();
 };
 
+
+// This function creates a task directly in the WMS DB without going through FMS - useful for testing and for QR code creation
+// Note: This does NOT trigger any FMS action, it just creates a task record in the WMS database with status 'CREATED'. The frontend can use this to create tasks that can then be accepted and executed via FMS separately.
 export const createTaskInWMS = async (
   task: WMSTaskPayload & { source: "QR" | "MANUAL" }
 ) => {
-  const res = await fetch("http://localhost:8056/api/v1/wms/execute_task", {
+  const res = await fetch(`${WMS_API}/api/wms/tasks`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -159,10 +170,11 @@ export const createTaskInWMS = async (
 
 
 /* ==================== FMS HEALTH ==================== */
+// This is a simple endpoint to check if the FMS is reachable and responding. The WMS backend will use this to determine if it can forward tasks to FMS, and the frontend can use it to show FMS status.
 
 export const checkFMSHealth = async (): Promise<"online" | "offline"> => {
   try {
-    const res = await fetch(`${FMS_API}/api/v1/health`);
+    const res = await fetch(`${WMS_API}/api/wms/health/fms`);
     const data = await res.json();
     return data.status === "OK" ? "online" : "offline";
   } catch {

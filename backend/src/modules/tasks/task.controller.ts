@@ -3,8 +3,17 @@ import { createTask } from "./task.service";
 import { updateTaskStatus } from "./task.repository";
 import { createActionLog } from "../logs/log.repository";
 import { saveResponseToDB, fetchResponsePagination } from "../../models/response.model";
+import { wmsDbPool } from "../../config/db";
 
 const FMS_API_BASE = process.env.FMS_API_URL || "http://localhost:8056";
+
+const tryParseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
 
 export async function createTaskHandler(req: Request, res: Response) {
   try {
@@ -58,27 +67,72 @@ export async function markTaskAcceptedHandler(req: Request, res: Response) {
 
 export async function createProductionTaskHandler(req: Request, res: Response) {
   try {
-    const { task_id, action, target, priority } = req.body;
+    const { task_id, target, priority } = req.body;
+
     const pickStationId = target?.pickStationId;
     const dropStationId = target?.dropStationId;
 
-    if (!task_id || !action || !pickStationId || !dropStationId) {
+    if (!task_id || !pickStationId || !dropStationId) {
+      return res.status(400).json({
+        status: "error",
+        message: "task_id, pickStationId and dropStationId required",
+      });
+    }
+
+    await wmsDbPool.query(
+      `
+      INSERT INTO wms_production_tasks
+      (task_id, pick_station, drop_station, priority, status, created_at)
+      VALUES ($1, $2, $3, $4, $5, NOW())
+      `,
+      [
+        task_id,
+        pickStationId,
+        dropStationId,
+        priority ?? 1,
+        "CREATED",
+      ]
+    );
+
+    await createActionLog({
+      task_id,
+      action: "PICK_DROP",
+      station_name: `${pickStationId} -> ${dropStationId}`,
+      status: "CREATED",
+      source: "MANUAL",
+      message: "Production task created",
+    });
+
+    return res.status(201).json({ status: "created" });
+  } catch (err: any) {
+    return res.status(500).json({
+      status: "error",
+      message: err.message,
+    });
+  }
+}
+export async function executeTaskViaFmsHandler(req: Request, res: Response) {
+  try {
+    const { task_id, action, target, priority } = req.body;
+
+    if (!task_id || !action || !target?.stationId) {
       res.status(400).json({
         status: "error",
-        message: "Invalid production payload: task_id, action, pickStationId, dropStationId are required",
+        message: "Invalid task payload: task_id, action and target.stationId are required",
       });
       return;
     }
 
     const payload = {
       task_id,
-      action: "PICK_DROP",
-      pickStationId,
-      dropStationId,
-      priority: priority ?? 1
+      action,
+      target: {
+        stationId: target.stationId,
+      },
+      priority: priority ?? 1,
     };
 
-    const fmsResponse = await fetch(`${FMS_API_BASE}/api/v1/fleet/tasks`, {
+    const fmsResponse = await fetch(`${FMS_API_BASE}/api/v1/wms/execute_task`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -87,42 +141,35 @@ export async function createProductionTaskHandler(req: Request, res: Response) {
     });
 
     const responseText = await fmsResponse.text();
-    let responseBody: unknown = responseText;
-
-    try {
-      responseBody = JSON.parse(responseText);
-    } catch {
-      // keep text body when response is not JSON
-    }
+    const responseBody = tryParseJson(responseText);
 
     if (!fmsResponse.ok) {
       res.status(fmsResponse.status).json({
         status: "error",
-        message: "FMS rejected production task",
+        message: "FMS rejected task",
         details: responseBody,
       });
       return;
     }
 
-    await createActionLog({
-      task_id,
-      action,
-      station_name: `${pickStationId} -> ${dropStationId}`,
-      status: "CREATED",
-      source: "MANUAL",
-      message: "Production task forwarded to FMS",
-    });
-
-    res.status(201).json({
-      status: "created",
-      task: payload,
-      fms: responseBody,
-    });
+    res.status(fmsResponse.status).json(responseBody);
   } catch (err: any) {
     res.status(500).json({
       status: "error",
-      message: err.message || "Failed to create production task",
+      message: err.message || "Failed to execute task via FMS",
     });
+  }
+}
+
+export async function getFmsHealthHandler(req: Request, res: Response) {
+  try {
+    const fmsResponse = await fetch(`${FMS_API_BASE}/api/v1/health`);
+    const responseText = await fmsResponse.text();
+    const responseBody = tryParseJson(responseText);
+
+    res.status(fmsResponse.status).json(responseBody);
+  } catch {
+    res.status(503).json({ status: "DOWN" });
   }
 }
 
@@ -189,3 +236,42 @@ export async function getInventory(req: Request, res: Response) {
   }
 }
 
+export const getProductionInventory = async (req: Request, res: Response) => {
+  try {
+    const page = Math.max(1, Number(req.query.page ?? 1));
+    const limit = Math.max(1, Number(req.query.limit ?? 25));
+    const offset = (page - 1) * limit;
+
+    const dataRes = await wmsDbPool.query(
+      `
+      SELECT 
+        id,
+        task_id,
+        pick_station || ' → ' || drop_station AS station,
+        robot_name AS "robotName",
+        robot_id AS "robotId",
+        status,
+        message,
+        created_at
+      FROM wms_production_tasks
+      ORDER BY created_at DESC
+      LIMIT $1 OFFSET $2
+      `,
+      [limit, offset]
+    );
+
+    const totalRes = await wmsDbPool.query(
+      `SELECT COUNT(*)::int AS total FROM wms_production_tasks`
+    );
+
+    res.json({
+      status: "ok",
+      data: dataRes.rows,
+      total: totalRes.rows[0]?.total ?? 0,
+      page,
+      pageSize: limit,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+};

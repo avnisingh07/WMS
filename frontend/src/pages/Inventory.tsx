@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
-import { fetchInventory } from "../lib/api";
+import { fetchInventory, fetchProductionInventory } from "../lib/api";
 
 type InventoryRow = {
     id: number;
@@ -16,14 +16,22 @@ type InventoryRow = {
 type SortField = keyof InventoryRow | null;
 type SortDirection = "asc" | "desc";
 type ViewMode = "table" | "cards" | "timeline";
+// NEW: Defines which backend dataset we are viewing
+type OperationMode = "test" | "production";
 
 export default function Inventory() {
-    const [rows, setRows] = useState<InventoryRow[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(25);
-    const [total, setTotal] = useState(0);
+    const [testRows, setTestRows] = useState<InventoryRow[]>([]);
+    const [productionRows, setProductionRows] = useState<InventoryRow[]>([]);
+    const [testLoading, setTestLoading] = useState(true);
+    const [productionLoading, setProductionLoading] = useState(false);
+    const [testError, setTestError] = useState<string | null>(null);
+    const [productionError, setProductionError] = useState<string | null>(null);
+    const [testPage, setTestPage] = useState(1);
+    const [productionPage, setProductionPage] = useState(1);
+    const [testPageSize, setTestPageSize] = useState(25);
+    const [productionPageSize, setProductionPageSize] = useState(25);
+    const [testTotal, setTestTotal] = useState(0);
+    const [productionTotal, setProductionTotal] = useState(0);
     const [search, setSearch] = useState("");
     const [searchInput, setSearchInput] = useState("");
     const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -44,46 +52,89 @@ export default function Inventory() {
     });
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
+    // NEW: Controls whether we read from wms_tasks (test)
+    // or wms_production_tasks (production)
+    const [operationMode, setOperationMode] = useState<OperationMode>("test");
+
+    const rows = operationMode === "production" ? productionRows : testRows;
+    const loading = operationMode === "production" ? productionLoading : testLoading;
+    const error = operationMode === "production" ? productionError : testError;
+    const page = operationMode === "production" ? productionPage : testPage;
+    const pageSize = operationMode === "production" ? productionPageSize : testPageSize;
+    const total = operationMode === "production" ? productionTotal : testTotal;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
     // Debounced search
     useEffect(() => {
         const timer = setTimeout(() => {
             setSearch(searchInput);
-            setPage(1);
         }, 300);
         return () => clearTimeout(timer);
     }, [searchInput]);
 
-    const loadPage = useCallback(async (pageNumber: number, limit: number) => {
-        setLoading(true);
-        setError(null);
+    const loadTestPage = useCallback(async (pageNumber: number, limit: number) => {
+        setTestLoading(true);
+        setTestError(null);
+
         try {
             const { rows: fetched, total: t } = await fetchInventory(pageNumber, limit);
-            setRows(fetched as InventoryRow[]);
-            setTotal(t as number);
-            setPage(pageNumber);
-            setPageSize(limit);
+            setTestRows(fetched as InventoryRow[]);
+            setTestTotal(t as number);
+            setTestPage(pageNumber);
+            setTestPageSize(limit);
         } catch (e: any) {
-            setError(e.message || "Failed to load inventory");
-            showToast(e.message || "Failed to load inventory", "error");
+            setTestError(e.message || "Failed to load test inventory");
+            showToast(e.message || "Failed to load test inventory", "error");
         } finally {
-            setLoading(false);
+            setTestLoading(false);
         }
     }, []);
 
+    const loadProductionPage = useCallback(async (pageNumber: number, limit: number) => {
+        setProductionLoading(true);
+        setProductionError(null);
+
+        try {
+            const { rows: fetched, total: t } = await fetchProductionInventory(pageNumber, limit);
+            setProductionRows(fetched as InventoryRow[]);
+            setProductionTotal(t as number);
+            setProductionPage(pageNumber);
+            setProductionPageSize(limit);
+        } catch (e: any) {
+            setProductionError(e.message || "Failed to load production inventory");
+            showToast(e.message || "Failed to load production inventory", "error");
+        } finally {
+            setProductionLoading(false);
+        }
+    }, []);
+
+    const loadActivePage = useCallback(
+        async (mode: OperationMode, pageNumber: number, limit: number) => {
+            if (mode === "production") {
+                await loadProductionPage(pageNumber, limit);
+                return;
+            }
+            await loadTestPage(pageNumber, limit);
+        },
+        [loadProductionPage, loadTestPage]
+    );
+
     useEffect(() => {
-        loadPage(1, pageSize);
-    }, [loadPage, pageSize]);
+        const currentPage = operationMode === "production" ? productionPage : testPage;
+        const currentPageSize = operationMode === "production" ? productionPageSize : testPageSize;
+        loadActivePage(operationMode, currentPage, currentPageSize);
+        setSelectedRows(new Set());
+        setExpandedRows(new Set());
+    }, [operationMode, loadActivePage, productionPage, productionPageSize, testPage, testPageSize]);
 
     // Auto-refresh
     useEffect(() => {
         if (!autoRefresh) return;
         const interval = setInterval(() => {
-            loadPage(page, pageSize);
+            loadActivePage(operationMode, page, pageSize);
         }, 5000);
         return () => clearInterval(interval);
-    }, [autoRefresh, page, pageSize, loadPage]);
+    }, [autoRefresh, operationMode, page, pageSize, loadActivePage]);
 
     // Toast notification
     const showToast = (message: string, type: "success" | "error") => {
@@ -415,7 +466,7 @@ export default function Inventory() {
                     </div>
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={() => loadPage(page, pageSize)}
+                            onClick={() => loadActivePage(operationMode, page, pageSize)}
                             className="p-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all shadow-sm"
                             title="Refresh"
                         >
@@ -432,6 +483,37 @@ export default function Inventory() {
                             />
                             <span className="font-medium text-gray-700">Auto-refresh (5s)</span>
                         </label>
+                    </div>
+                </div>
+
+                {/* NEW: Test / Production Toggle */}
+                <div className="flex items-center gap-3 mb-4">
+                    <span className="text-sm font-semibold text-gray-600">
+                        Mode:
+                    </span>
+
+                    <div className="flex border border-gray-300 rounded-lg overflow-hidden">
+                        <button
+                            onClick={() => setOperationMode("test")}
+                            className={`px-4 py-2 text-sm font-medium transition-all ${
+                                operationMode === "test"
+                                    ? "bg-blue-600 text-white"
+                                    : "bg-white text-gray-700 hover:bg-gray-50"
+                            }`}
+                        >
+                            Test
+                        </button>
+
+                        <button
+                            onClick={() => setOperationMode("production")}
+                            className={`px-4 py-2 text-sm font-medium transition-all ${
+                                operationMode === "production"
+                                    ? "bg-blue-600 text-white"
+                                    : "bg-white text-gray-700 hover:bg-gray-50"
+                            }`}
+                        >
+                            Production
+                        </button>
                     </div>
                 </div>
 
@@ -528,7 +610,7 @@ export default function Inventory() {
                     {/* Page Size */}
                     <select
                         value={pageSize}
-                        onChange={(e) => loadPage(1, Number(e.target.value))}
+                        onChange={(e) => loadActivePage(operationMode, 1, Number(e.target.value))}
                         className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                     >
                         <option value={25}>25 per page</option>
@@ -848,14 +930,14 @@ export default function Inventory() {
                         </div>
                         <div className="flex items-center gap-2">
                             <button
-                                onClick={() => loadPage(1, pageSize)}
+                                onClick={() => loadActivePage(operationMode, 1, pageSize)}
                                 disabled={page === 1}
                                 className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
                             >
                                 First
                             </button>
                             <button
-                                onClick={() => loadPage(Math.max(1, page - 1), pageSize)}
+                                onClick={() => loadActivePage(operationMode, Math.max(1, page - 1), pageSize)}
                                 disabled={page === 1}
                                 className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
                             >
@@ -865,14 +947,14 @@ export default function Inventory() {
                                 Page {page} of {totalPages}
                             </div>
                             <button
-                                onClick={() => loadPage(Math.min(totalPages, page + 1), pageSize)}
+                                onClick={() => loadActivePage(operationMode, Math.min(totalPages, page + 1), pageSize)}
                                 disabled={page === totalPages}
                                 className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
                             >
                                 Next →
                             </button>
                             <button
-                                onClick={() => loadPage(totalPages, pageSize)}
+                                onClick={() => loadActivePage(operationMode, totalPages, pageSize)}
                                 disabled={page === totalPages}
                                 className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
                             >

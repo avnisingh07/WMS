@@ -144,40 +144,6 @@ export const ControlPanel = ({
         />
       </div>
 
-      <div className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Mode
-        </p>
-        <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => onOperationModeChange("test")}
-            className={cn(
-              "h-9 text-xs font-semibold uppercase tracking-wide",
-              operationMode === "test"
-                ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Test
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => onOperationModeChange("production")}
-            className={cn(
-              "h-9 text-xs font-semibold uppercase tracking-wide",
-              operationMode === "production"
-                ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Production
-          </Button>
-        </div>
-      </div>
-
       {/* Scanner Controls - Improved layout */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
@@ -234,6 +200,40 @@ export const ControlPanel = ({
           >
             <RotateCcw className="h-6 w-6 transition-transform duration-200 group-hover:rotate-180" />
             <span className="text-xs font-semibold">Reset</span>
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Mode
+        </p>
+        <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOperationModeChange("test")}
+            className={cn(
+              "h-9 text-xs font-semibold uppercase tracking-wide",
+              operationMode === "test"
+                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            Test
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOperationModeChange("production")}
+            className={cn(
+              "h-9 text-xs font-semibold uppercase tracking-wide",
+              operationMode === "production"
+                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            Production
           </Button>
         </div>
       </div>

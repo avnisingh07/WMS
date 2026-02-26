@@ -1,6 +1,6 @@
 import app from "./app";
 import { wmsDbPool } from "./config/db";
-import { initWMSTable } from "./models/response.model";
+import { initWMSTable, initWMSProdTable } from "./models/response.model";
 
 wmsDbPool.connect()
   .then(async () => {
@@ -8,6 +8,7 @@ wmsDbPool.connect()
     // Initialize tables
     try {
       await initWMSTable();
+      await initWMSProdTable();
     } catch (err) {
       console.error("Failed to initialize WMS table:", err);
     }
