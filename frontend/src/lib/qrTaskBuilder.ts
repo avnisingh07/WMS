@@ -1,4 +1,11 @@
-import { WMSTaskPayload } from "@/lib/api";
+type WMSTaskPayload = {
+  task_id: string;
+  action: string;
+  target: {
+    stationId: string;
+  };
+  priority: number;
+};
 
 type ParsedQRPayload = {
   cmd?: string;

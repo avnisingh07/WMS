@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
-import { fetchInventory, fetchProductionInventory } from "../lib/api";
+import { fetchTestInventory } from "../modules/test/api/test.api";
+import { fetchProductionInventory } from "../modules/production/api/production.api";
 
 type InventoryRow = {
     id: number;
@@ -82,7 +83,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
         setTestError(null);
 
         try {
-            const { rows: fetched, total: t } = await fetchInventory(pageNumber, limit);
+            const { rows: fetched, total: t } = await fetchTestInventory(pageNumber, limit);
             setTestRows(fetched as InventoryRow[]);
             setTestTotal(t as number);
             setTestPage(pageNumber);

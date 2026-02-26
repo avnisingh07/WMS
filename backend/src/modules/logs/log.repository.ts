@@ -1,4 +1,4 @@
-import { wmsDbPool } from "../../config/db";
+import { wmsDbPool } from "../../shared/infrastructure/db";
 
 interface CreateLogInput {
   task_id: string;
