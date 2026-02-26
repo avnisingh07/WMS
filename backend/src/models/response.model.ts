@@ -1,283 +1,107 @@
-import { request } from "node:http";
-import { wmsDbPool } from "../config/db";
-
-
-export interface FMSTask {
-  task_id: string;
-  station: string;
-  robotName: string;
-  robotId: string;
-  status: string;
-  message?: string;
-}
-
-/* -------------------- TABLE INIT (RUN ONCE AT STARTUP) -------------------- */
+import { wmsDbPool } from "../shared/infrastructure/db";
 
 export const initWMSTable = async () => {
   try {
-    // Drop existing table if it exists (for fresh start)
-    // const dropQuery = `DROP TABLE IF EXISTS wms_tasks CASCADE;`;
-    // await wmsDbPool.query(dropQuery);
-    // console.log("Dropped existing wms_tasks table");
-
-    // Create new table with all required columns
-    // NOTE: Removed UNIQUE constraint from task_id to allow appending multiple records for the same task
-    const createQuery = `
+    await wmsDbPool.query(`
       CREATE TABLE IF NOT EXISTS wms_tasks (
         id SERIAL PRIMARY KEY,
         task_id VARCHAR(255) NOT NULL,
-        station VARCHAR(255) NOT NULL,
-        robot_name VARCHAR(255) NOT NULL,
-        robot_id VARCHAR(255) NOT NULL,
+        mode VARCHAR(20) NOT NULL DEFAULT 'test',
+        action VARCHAR(100),
+        station_name VARCHAR(255),
+        station_id VARCHAR(255),
+        station VARCHAR(255),
+        target_station VARCHAR(255),
+        pick_station VARCHAR(255),
+        drop_station VARCHAR(255),
+        priority INTEGER NOT NULL DEFAULT 1,
+        robot_name VARCHAR(255) NOT NULL DEFAULT 'UNKNOWN',
+        robot_id VARCHAR(255) NOT NULL DEFAULT 'UNKNOWN',
         status VARCHAR(100) NOT NULL,
         message TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
-    `;
+    `);
 
-    await wmsDbPool.query(createQuery);
-    console.log("wms_tasks table created successfully");
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS mode VARCHAR(20) NOT NULL DEFAULT 'test';`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS action VARCHAR(100);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS station_name VARCHAR(255);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS station_id VARCHAR(255);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS station VARCHAR(255);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS target_station VARCHAR(255);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS pick_station VARCHAR(255);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS drop_station VARCHAR(255);`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 1;`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS robot_name VARCHAR(255) NOT NULL DEFAULT 'UNKNOWN';`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ADD COLUMN IF NOT EXISTS robot_id VARCHAR(255) NOT NULL DEFAULT 'UNKNOWN';`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ALTER COLUMN robot_name SET DEFAULT 'UNKNOWN';`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ALTER COLUMN robot_id SET DEFAULT 'UNKNOWN';`);
+    await wmsDbPool.query(`ALTER TABLE wms_tasks ALTER COLUMN station DROP NOT NULL;`);
 
-    // Create index on task_id for faster lookups
-    await wmsDbPool.query(`CREATE INDEX IF NOT EXISTS idx_task_id ON wms_tasks(task_id);`);
-    console.log("Index on task_id created");
+    await wmsDbPool.query(`
+      ALTER TABLE wms_tasks
+      DROP CONSTRAINT IF EXISTS chk_wms_tasks_mode;
+    `);
+    await wmsDbPool.query(`
+      ALTER TABLE wms_tasks
+      ADD CONSTRAINT chk_wms_tasks_mode CHECK (mode IN ('test', 'production'));
+    `);
+
+    await wmsDbPool.query(`CREATE INDEX IF NOT EXISTS idx_wms_tasks_mode ON wms_tasks(mode);`);
+    await wmsDbPool.query(`CREATE INDEX IF NOT EXISTS idx_wms_tasks_task_id ON wms_tasks(task_id);`);
+
+    const legacyTable = await wmsDbPool.query(
+      `SELECT to_regclass('public.wms_production_tasks') AS table_name;`
+    );
+
+    if (legacyTable.rows[0]?.table_name) {
+      await wmsDbPool.query(`
+        INSERT INTO wms_tasks (
+          task_id,
+          mode,
+          action,
+          station_name,
+          station,
+          pick_station,
+          drop_station,
+          priority,
+          robot_name,
+          robot_id,
+          status,
+          message,
+          created_at,
+          updated_at
+        )
+        SELECT
+          p.task_id,
+          'production',
+          'PICK_DROP',
+          p.pick_station || ' -> ' || p.drop_station,
+          p.pick_station || ' -> ' || p.drop_station,
+          p.pick_station,
+          p.drop_station,
+          COALESCE(p.priority, 1),
+          COALESCE(p.robot_name, 'UNKNOWN'),
+          COALESCE(p.robot_id, 'UNKNOWN'),
+          p.status,
+          p.message,
+          p.created_at,
+          p.updated_at
+        FROM wms_production_tasks p
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM wms_tasks t
+          WHERE t.mode = 'production'
+            AND t.task_id = p.task_id
+            AND t.created_at = p.created_at
+            AND COALESCE(t.pick_station, '') = COALESCE(p.pick_station, '')
+            AND COALESCE(t.drop_station, '') = COALESCE(p.drop_station, '')
+        );
+      `);
+    }
   } catch (err: any) {
     console.error("Error initializing WMS table:", err.message);
     throw err;
   }
 };
-
-/* -------------------- SAVE / APPEND TASK -------------------- */
-
-export const saveResponseToDB = async (task: FMSTask) => {
-  try {
-    console.log("=== SAVING TO DB ===");
-    console.log("Input task object:", task);
-
-    // Changed from UPSERT to simple INSERT to append new records
-    // This allows multiple records for the same task_id instead of overwriting
-    const query = `
-      INSERT INTO wms_tasks 
-        (task_id, station, robot_name, robot_id, status, message)
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING *;
-    `;
-
-    const values = [
-      task.task_id,
-      task.station,
-      task.robotName,
-      task.robotId,
-      task.status,
-      task.message ?? null
-    ];
-
-    console.log("Query values:", values);
-    console.log("Executing query...");
-
-    const result = await wmsDbPool.query(query, values);
-
-    console.log("DB insert success!");
-    console.log("Rows affected:", result.rowCount);
-    console.log("Returned data:", result.rows[0]);
-    return result.rows[0];
-  } catch (err: any) {
-    console.error("=== ERROR IN saveResponseToDB ===");
-    console.error("Error message:", err.message);
-    console.error("Error code:", err.code);
-    console.error("Error details:", err);
-    throw err;
-  }
-};
-
-/* -------------------- Fetch All Responses -------------------- */
-export const fetchAllResponses = async (opts?: { limit?: number; offset?: number }) => {
-  try {
-    const limit = opts?.limit ?? 100;
-    const offset = opts?.offset ?? 0;
-
-    const query = `
-      SELECT id, task_id, station, robot_name as "robotName", robot_id as "robotId", status, message, created_at, updated_at
-      FROM wms_tasks
-      ORDER BY created_at DESC
-      LIMIT $1
-      OFFSET $2;
-    `;
-
-    const [dataRes, countRes] = await Promise.all([
-      wmsDbPool.query(query, [limit, offset]),
-      wmsDbPool.query(`SELECT COUNT(*)::int AS total FROM wms_tasks;`),
-    ]);
-
-    const rows = dataRes.rows;
-    const total = countRes.rows[0]?.total ?? 0;
-
-    return { rows, total };
-  } catch (err: any) {
-    console.error("Error fetching responses:", err.message);
-    throw err;
-  }
-};
-
-export const fetchResponsePagination = async (page: number, limit: number) => {
-  const offset = (page - 1) * limit;
-  const query = `
-      SELECT id, task_id, station, robot_name as "robotName", robot_id as "robotId", status, message, created_at, updated_at
-      FROM wms_tasks
-      ORDER BY created_at DESC
-      LIMIT $1
-      OFFSET $2;
-    `;
-  try {
-     const [dataRes, countRes] = await Promise.all([
-      wmsDbPool.query(query, [limit, offset]),
-      wmsDbPool.query(`SELECT COUNT(*)::int AS total FROM wms_tasks;`),
-    ]);
-
-    const rows = dataRes.rows;
-    const total = countRes.rows[0]?.total ?? 0;
-     return { rows, total };
-  } catch (err: any) {
-    console.error("Error fetching responses:", err.message);
-    throw err;
-  }
-};
-
-
-// database initialization for production (with more robust error handling and logging) 
-
-/* -------------------- PRODUCTION TABLE INIT -------------------- */
-
-export const initWMSProdTable = async () => {
-  try {
-    const createQuery = `
-      CREATE TABLE IF NOT EXISTS wms_production_tasks (
-        id SERIAL PRIMARY KEY,
-        task_id VARCHAR(255) NOT NULL,
-        pick_station VARCHAR(255) NOT NULL,
-        drop_station VARCHAR(255) NOT NULL,
-        priority INTEGER NOT NULL DEFAULT 1,
-        robot_name VARCHAR(255) NOT NULL,
-        robot_id VARCHAR(255) NOT NULL,
-        status VARCHAR(100) NOT NULL,
-        message TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
-
-    await wmsDbPool.query(createQuery);
-    await wmsDbPool.query(`ALTER TABLE wms_production_tasks ADD COLUMN IF NOT EXISTS priority INTEGER NOT NULL DEFAULT 1;`);
-    await wmsDbPool.query(`ALTER TABLE wms_production_tasks ALTER COLUMN robot_name SET DEFAULT 'UNKNOWN';`);
-    await wmsDbPool.query(`ALTER TABLE wms_production_tasks ALTER COLUMN robot_id SET DEFAULT 'UNKNOWN';`);
-
-    await wmsDbPool.query(`
-      CREATE INDEX IF NOT EXISTS idx_wms_prod_task_id 
-      ON wms_production_tasks(task_id);
-    `);
-
-    console.log("wms_production_tasks table initialized successfully");
-  } catch (err: any) {
-    console.error("Error initializing production table:", err.message);
-    throw err;
-  }
-};
-
-export const saveProductionResponseToDB = async (task: {
-  task_id: string;
-  pickStation: string;
-  dropStation: string;
-  robotName: string;
-  robotId: string;
-  status: string;
-  message?: string;
-}) => {
-  try {
-    const query = `
-      INSERT INTO wms_production_tasks
-        (task_id, pick_station, drop_station, robot_name, robot_id, status, message)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING *;
-    `;
-
-    const values = [
-      task.task_id,
-      task.pickStation,
-      task.dropStation,
-      task.robotName,
-      task.robotId,
-      task.status,
-      task.message ?? null,
-    ];
-
-    const result = await wmsDbPool.query(query, values);
-    return result.rows[0];
-  } catch (err: any) {
-    console.error("Error saving production response:", err.message);
-    throw err;
-  }
-};
-
-export const fetchProductionResponses = async (
-  page: number,
-  limit: number
-) => {
-  const offset = (page - 1) * limit;
-
-  const query = `
-    SELECT
-      id,
-      task_id,
-      pick_station || ' → ' || drop_station AS station,
-      robot_name as "robotName",
-      robot_id as "robotId",
-      status,
-      message,
-      created_at
-    FROM wms_production_tasks
-    ORDER BY created_at DESC
-    LIMIT $1 OFFSET $2;
-  `;
-
-  const [dataRes, countRes] = await Promise.all([
-    wmsDbPool.query(query, [limit, offset]),
-    wmsDbPool.query(`SELECT COUNT(*)::int AS total FROM wms_production_tasks;`)
-  ]);
-
-  return {
-    rows: dataRes.rows,
-    total: countRes.rows[0]?.total ?? 0,
-  };
-};
-
-export async function fetchProductionPagination(page: number, limit: number) {
-  const offset = (page - 1) * limit;
-
-  const rows = await wmsDbPool.query(
-    `
-    SELECT 
-      id,
-      task_id,
-      pick_station || ' → ' || drop_station AS station,
-      robot_name AS "robotName",
-      robot_id AS "robotId",
-      status,
-      message,
-      created_at
-    FROM wms_production_tasks
-    ORDER BY created_at DESC
-    LIMIT $1 OFFSET $2
-    `,
-    [limit, offset]
-  );
-
-  const totalResult = await wmsDbPool.query(
-    `SELECT COUNT(*)::int AS total FROM wms_production_tasks;`
-  );
-
-  return {
-    rows: rows.rows,
-    total: totalResult.rows[0]?.total ?? 0,
-  };
-}

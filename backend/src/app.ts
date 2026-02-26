@@ -1,18 +1,16 @@
 import express from "express";
-import wmsRoutes from "./modules/tasks/task.routes";
-import cors from "cors";
-import compression from "compression";
-
+import testRouter from "./modules/test/test.routes";
+import productionRouter from "./modules/production/production.routes";
+import { applyHttpMiddleware } from "./shared/middleware/http.middleware";
 
 const app = express();
-app.use(compression());
-app.use(cors(
-{
-    origin: ["http://10.74.77.26:8080","http://10.74.77.26:8081", "http://localhost:8080", "http://localhost:8081"],
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-}
-));
-app.use(express.json());
-app.use("/api/wms", wmsRoutes);
+
+applyHttpMiddleware(app);
+
+app.use("/api/test", testRouter);
+app.use("/api/production", productionRouter);
+
+// Backward-compatible route namespace for existing test clients.
+app.use("/api/wms", testRouter);
 
 export default app;

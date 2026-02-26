@@ -19,7 +19,12 @@ type ViewMode = "table" | "cards" | "timeline";
 // NEW: Defines which backend dataset we are viewing
 type OperationMode = "test" | "production";
 
-export default function Inventory() {
+type InventoryProps = {
+    defaultMode?: OperationMode;
+    lockedMode?: boolean;
+};
+
+export default function Inventory({ defaultMode = "test", lockedMode = false }: InventoryProps) {
     const [testRows, setTestRows] = useState<InventoryRow[]>([]);
     const [productionRows, setProductionRows] = useState<InventoryRow[]>([]);
     const [testLoading, setTestLoading] = useState(true);
@@ -54,7 +59,7 @@ export default function Inventory() {
 
     // NEW: Controls whether we read from wms_tasks (test)
     // or wms_production_tasks (production)
-    const [operationMode, setOperationMode] = useState<OperationMode>("test");
+    const [operationMode, setOperationMode] = useState<OperationMode>(defaultMode);
 
     const rows = operationMode === "production" ? productionRows : testRows;
     const loading = operationMode === "production" ? productionLoading : testLoading;
@@ -486,36 +491,37 @@ export default function Inventory() {
                     </div>
                 </div>
 
-                {/* NEW: Test / Production Toggle */}
-                <div className="flex items-center gap-3 mb-4">
-                    <span className="text-sm font-semibold text-gray-600">
-                        Mode:
-                    </span>
+                {!lockedMode && (
+                    <div className="flex items-center gap-3 mb-4">
+                        <span className="text-sm font-semibold text-gray-600">
+                            Mode:
+                        </span>
 
-                    <div className="flex border border-gray-300 rounded-lg overflow-hidden">
-                        <button
-                            onClick={() => setOperationMode("test")}
-                            className={`px-4 py-2 text-sm font-medium transition-all ${
-                                operationMode === "test"
-                                    ? "bg-blue-600 text-white"
-                                    : "bg-white text-gray-700 hover:bg-gray-50"
-                            }`}
-                        >
-                            Test
-                        </button>
+                        <div className="flex border border-gray-300 rounded-lg overflow-hidden">
+                            <button
+                                onClick={() => setOperationMode("test")}
+                                className={`px-4 py-2 text-sm font-medium transition-all ${
+                                    operationMode === "test"
+                                        ? "bg-blue-600 text-white"
+                                        : "bg-white text-gray-700 hover:bg-gray-50"
+                                }`}
+                            >
+                                Test
+                            </button>
 
-                        <button
-                            onClick={() => setOperationMode("production")}
-                            className={`px-4 py-2 text-sm font-medium transition-all ${
-                                operationMode === "production"
-                                    ? "bg-blue-600 text-white"
-                                    : "bg-white text-gray-700 hover:bg-gray-50"
-                            }`}
-                        >
-                            Production
-                        </button>
+                            <button
+                                onClick={() => setOperationMode("production")}
+                                className={`px-4 py-2 text-sm font-medium transition-all ${
+                                    operationMode === "production"
+                                        ? "bg-blue-600 text-white"
+                                        : "bg-white text-gray-700 hover:bg-gray-50"
+                                }`}
+                            >
+                                Production
+                            </button>
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">

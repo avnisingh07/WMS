@@ -1,16 +1,17 @@
-// App.tsx
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
-import Inventory from "./pages/Inventory"
-import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
-import { AppLayout } from "./components/AppLayout"; // adjust path if needed
-import { MonitoringPage } from "@/modules/monitoring";
-
+import { AppLayout } from "./components/AppLayout";
+import TestOperationsPage from "./modules/test/pages/TestOperationsPage";
+import TestInventoryPage from "./modules/test/pages/TestInventoryPage";
+import TestMonitoringPage from "./modules/test/pages/TestMonitoringPage";
+import ProductionOperationsPage from "./modules/production/pages/ProductionOperationsPage";
+import ProductionInventoryPage from "./modules/production/pages/ProductionInventoryPage";
+import ProductionMonitoringPage from "./modules/production/pages/ProductionMonitoringPage";
 
 const queryClient = new QueryClient();
 
@@ -23,10 +24,16 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route element={<AppLayout />}>
-              <Route path="/" element={<Index />} />
-              {/* add more routes here so they all share header + sidebar */}
-              <Route path="/inventory" element={<Inventory/>} />
-               <Route path="/monitoring" element={<MonitoringPage/>} />
+              <Route path="/" element={<Navigate to="/test" replace />} />
+
+              <Route path="/test" element={<TestOperationsPage />} />
+              <Route path="/test/inventory" element={<TestInventoryPage />} />
+              <Route path="/test/monitoring" element={<TestMonitoringPage />} />
+
+              <Route path="/production" element={<ProductionOperationsPage />} />
+              <Route path="/production/inventory" element={<ProductionInventoryPage />} />
+              <Route path="/production/monitoring" element={<ProductionMonitoringPage />} />
+
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

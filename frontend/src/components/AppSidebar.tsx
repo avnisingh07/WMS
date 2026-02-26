@@ -1,15 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import {
-  Home,
-  Package,
-  Warehouse,
-  ShoppingCart,
-  ShoppingBag,
-  FileText,
-  FileBarChart,
-  Activity,
-  Monitor,
-} from "lucide-react";
+import { FlaskConical, Factory, LayoutList, Radar } from "lucide-react";
 
 interface NavItem {
   title: string;
@@ -17,76 +7,31 @@ interface NavItem {
   path: string;
 }
 
-const navItems: NavItem[] = [
-  {
-    title: "Home",
-    icon: <Home className="h-5 w-5" />,
-    path: "/",
-  },
-  {
-    title: "All Items",
-    icon: <Package className="h-5 w-5" />,
-    path: "/items",
-  },
-  {
-    title: "Item Groups",
-    icon: <ShoppingCart className="h-5 w-5" />,
-    path: "/items/groups",
-  },
-  {
-    title: "Item Categories",
-    icon: <Package className="h-5 w-5" />,
-    path: "/items/categories",
-  },
-  {
-    title: "Inventory",
-    icon: <Warehouse className="h-5 w-5" />,
-    path: "/inventory",
-  },
-  {
-    title: "Monitoring",
-    icon: <Monitor className="h-5 w-5" />,
-    path: '/monitoring'
-  },
-  {
-    title: "Purchase Orders",
-    icon: <ShoppingBag className="h-5 w-5" />,
-    path: "/purchases/orders",
-  },
-  {
-    title: "Bills",
-    icon: <FileText className="h-5 w-5" />,
-    path: "/purchases/bills",
-  },
-  {
-    title: "Vendors",
-    icon: <ShoppingBag className="h-5 w-5" />,
-    path: "/purchases/vendors",
-  },
-  {
-    title: "Reports",
-    icon: <FileBarChart className="h-5 w-5" />,
-    path: "/reports",
-  },
-  {
-    title: "Documents",
-    icon: <FileText className="h-5 w-5" />,
-    path: "/documents",
-  },
+const testNavItems: NavItem[] = [
+  { title: "Test Ops", icon: <FlaskConical className="h-5 w-5" />, path: "/test" },
+  { title: "Test Inventory", icon: <LayoutList className="h-5 w-5" />, path: "/test/inventory" },
+  { title: "Test Monitoring", icon: <Radar className="h-5 w-5" />, path: "/test/monitoring" },
+];
+
+const productionNavItems: NavItem[] = [
+  { title: "Prod Ops", icon: <Factory className="h-5 w-5" />, path: "/production" },
+  { title: "Prod Inventory", icon: <LayoutList className="h-5 w-5" />, path: "/production/inventory" },
+  { title: "Prod Monitoring", icon: <Radar className="h-5 w-5" />, path: "/production/monitoring" },
 ];
 
 export function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const isActive = (path: string) => {
-    return location.pathname === path || location.pathname.startsWith(path + "/");
-  };
+  const isActive = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(path + "/");
+
+  const navItems = location.pathname.startsWith("/production")
+    ? productionNavItems
+    : testNavItems;
 
   return (
     <aside className="w-64 h-screen border-r bg-white flex flex-col">
-   
-      {/* Navigation */}
       <nav className="flex-1 overflow-y-auto p-3">
         <ul className="space-y-1">
           {navItems.map((item) => (
@@ -96,11 +41,7 @@ export function AppSidebar() {
                 className={`
                   w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium
                   transition-colors duration-150
-                  ${
-                    isActive(item.path)
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }
+                  ${isActive(item.path) ? "bg-blue-50 text-blue-700" : "text-gray-700 hover:bg-gray-100"}
                 `}
               >
                 {item.icon}
