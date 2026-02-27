@@ -39,7 +39,8 @@ export const StatCard = ({ title, value, icon, variant = "default", subtitle }: 
   };
 
   return (
-    <div className={cn("stat-card group", glowStyles[variant])}>
+    <div className={cn("group relative overflow-hidden rounded-xl border border-border/70 bg-card/90 p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg", glowStyles[variant])}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       <div className="flex items-start justify-between">
         <div className="space-y-2">
           <p className="text-sm font-medium uppercase tracking-wider text-muted-foreground">
@@ -60,7 +61,7 @@ export const StatCard = ({ title, value, icon, variant = "default", subtitle }: 
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           )}
         </div>
-        <div className={cn("rounded-lg bg-secondary p-3", variantStyles[variant])}>
+        <div className={cn("rounded-lg border border-border/60 bg-muted/40 p-3", variantStyles[variant])}>
           {icon}
         </div>
       </div>

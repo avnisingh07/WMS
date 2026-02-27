@@ -125,8 +125,8 @@ export const CameraFeed = ({
   return (
     <div className="space-y-4">
       {/* Camera Status Bar */}
-      <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <div className="relative">
             <div
               className={cn(
@@ -157,7 +157,7 @@ export const CameraFeed = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-6">
           {/* Scan Counter */}
           {isScanning && (
             <div className="flex items-center gap-2 rounded-md bg-primary/10 px-3 py-1.5">
@@ -232,23 +232,23 @@ export const CameraFeed = ({
             <div className="absolute inset-0 bg-black/40"></div>
 
             {/* Scanning frame */}
-            <div className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2">
+            <div className="absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 sm:h-64 sm:w-64">
               {/* Clear center */}
               <div className="absolute inset-4 bg-transparent"></div>
 
               {/* Animated corners */}
-              <div className="absolute left-0 top-0 h-16 w-16 border-l-4 border-t-4 border-primary shadow-lg shadow-primary/50 transition-all"></div>
-              <div className="absolute right-0 top-0 h-16 w-16 border-r-4 border-t-4 border-primary shadow-lg shadow-primary/50 transition-all"></div>
-              <div className="absolute bottom-0 left-0 h-16 w-16 border-b-4 border-l-4 border-primary shadow-lg shadow-primary/50 transition-all"></div>
-              <div className="absolute bottom-0 right-0 h-16 w-16 border-b-4 border-r-4 border-primary shadow-lg shadow-primary/50 transition-all"></div>
+              <div className="absolute left-0 top-0 h-10 w-10 border-l-4 border-t-4 border-primary shadow-lg shadow-primary/50 transition-all sm:h-16 sm:w-16"></div>
+              <div className="absolute right-0 top-0 h-10 w-10 border-r-4 border-t-4 border-primary shadow-lg shadow-primary/50 transition-all sm:h-16 sm:w-16"></div>
+              <div className="absolute bottom-0 left-0 h-10 w-10 border-b-4 border-l-4 border-primary shadow-lg shadow-primary/50 transition-all sm:h-16 sm:w-16"></div>
+              <div className="absolute bottom-0 right-0 h-10 w-10 border-b-4 border-r-4 border-primary shadow-lg shadow-primary/50 transition-all sm:h-16 sm:w-16"></div>
 
               {/* Scanning line */}
               <div className="absolute inset-x-0 top-0 h-1 animate-scan bg-gradient-to-r from-transparent via-primary to-transparent shadow-lg shadow-primary/50"></div>
             </div>
 
             {/* Instruction text */}
-            <div className="absolute bottom-8 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-6 py-2 backdrop-blur-sm">
-              <p className="text-sm font-medium text-white">
+            <div className="absolute bottom-4 left-1/2 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-center backdrop-blur-sm sm:bottom-8 sm:w-auto sm:px-6">
+              <p className="text-xs font-medium text-white sm:text-sm">
                 Position QR code in the frame
               </p>
             </div>

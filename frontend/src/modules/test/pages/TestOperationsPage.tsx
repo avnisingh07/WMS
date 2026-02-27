@@ -172,16 +172,16 @@ const TestOperationsPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <main className="w-full px-6 py-8">
-        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="bg-background">
+      <main className="w-full px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8">
+        <div className="mb-6 grid gap-3 sm:mb-8 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Scans" value={scans.filter((scan) => scan.type === "QR").length} icon={<QrCode />} />
           <StatCard title="Unique Codes" value={uniqueCodes} icon={<Fingerprint />} />
           <StatCard title="System Status" value={isScanning ? "Running" : "Stopped"} icon={<Activity />} />
           <StatCard title="Session Uptime" value={uptime} icon={<Clock />} />
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3 lg:gap-8">
           <div className="lg:col-span-2">
             <CameraFeed isScanning={isScanning} lastScan={lastScan} onScanResult={handleLocalScan} />
           </div>
@@ -207,7 +207,7 @@ const TestOperationsPage = () => {
           />
         </div>
 
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           <ScanLogTable scans={scans} />
         </div>
       </main>

@@ -32,10 +32,12 @@ export function TaskTimeline({ events }: Props) {
   const reportedEvents = events.filter(e => e.reported);
 
   return (
-    <div className="panel flex-1 min-w-0">
+    <div className="panel min-w-0 flex-1">
       <div className="panel-header">
         <span className="panel-title">Task Timeline</span>
-        <span className="text-[10px] text-muted-foreground font-mono">{reportedEvents.length} events</span>
+        <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+          {reportedEvents.length} events
+        </span>
       </div>
       <div className="panel-body overflow-auto max-h-[420px]">
         <TooltipProvider>
@@ -44,7 +46,7 @@ export function TaskTimeline({ events }: Props) {
 
             <div className="space-y-1">
               {reportedEvents.map((event) => (
-                <div key={event.id} className="relative flex items-start gap-3 pl-6 py-1.5 group hover:bg-accent/40 rounded-sm transition-colors">
+                <div key={event.id} className="group relative flex items-start gap-3 rounded-md py-1.5 pl-6 transition-colors hover:bg-accent/40">
                   <div className={`absolute left-[3px] top-[10px] w-[9px] h-[9px] rounded-full border-2 border-card ${layerDotColor[event.source]}`} />
 
                   <div className="flex-1 min-w-0 grid grid-cols-[auto_1fr_auto] gap-x-3 items-start">

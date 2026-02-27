@@ -17,7 +17,12 @@ interface FMSResponseInput {
   message?: string;
 }
 
-const FMS_API_BASE = process.env.FMS_API_URL || "http://localhost:8056";
+const FMS_API_BASE =
+  process.env.FMS_API_URL || "http://10.74.77.26:8056";
+
+const FMS_TRANSPORT_URL =
+  process.env.FMS_TRANSPORT_URL ||
+  `${FMS_API_BASE}/api/v1/transport`;
 
 const tryParseJson = (text: string): unknown => {
   try {
@@ -26,6 +31,10 @@ const tryParseJson = (text: string): unknown => {
     return text;
   }
 };
+
+/* ============================================================
+   1️⃣ CREATE + DISPATCH PRODUCTION TASK
+============================================================ */
 
 export const createProductionTask = async (payload: {
   task_id: string;
@@ -38,7 +47,9 @@ export const createProductionTask = async (payload: {
   const dropStationId = payload.target?.dropStationId;
 
   if (!payload.task_id || !pickStationId || !dropStationId) {
-    throw new Error("Invalid production task payload: task_id, pickStationId and dropStationId are required");
+    throw new Error(
+      "Invalid production task payload: task_id, pickStationId and dropStationId are required"
+    );
   }
 
   const task = await createProductionTaskRecord({
@@ -61,6 +72,45 @@ export const createProductionTask = async (payload: {
   return task;
 };
 
+export const executeProductionTaskViaFms = async (payload: {
+  task_id: string;
+  action?: string;
+  target: { pickStationId?: string; dropStationId?: string };
+  priority?: number;
+}) => {
+  const pickStationId = payload.target?.pickStationId;
+  const dropStationId = payload.target?.dropStationId;
+
+  if (!payload.task_id || !pickStationId || !dropStationId) {
+    throw new Error("Invalid production execute payload: task_id, pickStationId and dropStationId are required");
+  }
+
+  const response = await fetch(FMS_TRANSPORT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      pickStationId,
+      dropStationId,
+    }),
+  });
+
+  const responseText = await response.text();
+  const responseBody = tryParseJson(responseText);
+
+  if (!response.ok) {
+    const err = new Error("FMS rejected production task");
+    (err as any).status = response.status;
+    (err as any).details = responseBody;
+    throw err;
+  }
+
+  return { statusCode: response.status, body: responseBody };
+};
+
+/* ============================================================
+   2️⃣ MARK TASK ACCEPTED (Optional explicit FMS acknowledgment)
+============================================================ */
+
 export const markProductionTaskAccepted = async (task_id: string) => {
   if (!task_id) {
     throw new Error("task_id required");
@@ -70,7 +120,7 @@ export const markProductionTaskAccepted = async (task_id: string) => {
 
   await createActionLog({
     task_id,
-    action: "MOVE",
+    action: "PICK_DROP",
     station_name: "UNKNOWN",
     status: "ACCEPTED",
     source: "FMS",
@@ -80,16 +130,27 @@ export const markProductionTaskAccepted = async (task_id: string) => {
   return task;
 };
 
+/* ============================================================
+   3️⃣ FMS HEALTH CHECK
+============================================================ */
+
 export const getProductionFmsHealth = async () => {
-  const fmsResponse = await fetch(`${FMS_API_BASE}/api/v1/health`);
-  const responseText = await fmsResponse.text();
+  const response = await fetch(`${FMS_API_BASE}/api/v1/health`);
+  const responseText = await response.text();
+
   return {
-    statusCode: fmsResponse.status,
+    statusCode: response.status,
     body: tryParseJson(responseText),
   };
 };
 
-export const validateAndSaveProductionResponse = async (payload: FMSResponseInput) => {
+/* ============================================================
+   4️⃣ FMS CALLBACK VALIDATION + SAVE
+============================================================ */
+
+export const validateAndSaveProductionResponse = async (
+  payload: FMSResponseInput
+) => {
   const requiredFields: Array<keyof FMSResponseInput> = [
     "task_id",
     "station",
@@ -98,20 +159,52 @@ export const validateAndSaveProductionResponse = async (payload: FMSResponseInpu
     "status",
   ];
 
-  const missing = requiredFields.filter((field) => !payload[field]);
+  const missing = requiredFields.filter(
+    (field) => !payload[field]
+  );
+
   if (missing.length > 0) {
-    throw new Error(`Missing required fields: ${missing.join(", ")}`);
+    throw new Error(
+      `Missing required fields: ${missing.join(", ")}`
+    );
   }
 
-  return saveProductionResponse(payload);
+  /* Persist callback */
+  const saved = await saveProductionResponse(payload);
+
+  /* Update lifecycle status from FMS */
+  await updateProductionTaskStatus(payload.task_id, payload.status);
+
+  await createActionLog({
+    task_id: payload.task_id,
+    action: "PICK_DROP",
+    station_name: payload.station,
+    status: payload.status,
+    source: "FMS",
+    message: payload.message ?? "FMS status update",
+  });
+
+  return saved;
 };
 
-export const getProductionInventoryPage = (page: number, limit: number) => {
+/* ============================================================
+   5️⃣ PRODUCTION INVENTORY (ISOLATED)
+============================================================ */
+
+export const getProductionInventoryPage = (
+  page: number,
+  limit: number
+) => {
   return fetchProductionInventory(page, limit);
 };
 
+/* ============================================================
+   6️⃣ PRODUCTION MONITORING SNAPSHOT (ISOLATED)
+============================================================ */
+
 export const getProductionMonitoringSnapshot = async () => {
   const data = await fetchProductionMonitoring();
+
   return {
     ...data,
     lifecycleStates: [...PRODUCTION_TASK_LIFECYCLE],

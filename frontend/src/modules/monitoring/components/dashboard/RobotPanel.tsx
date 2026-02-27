@@ -29,7 +29,9 @@ export function RobotPanel({ robot, anomalies = [] }: Props) {
     <div className="panel">
       <div className="panel-header">
         <span className="panel-title">Live Robot State</span>
-        <span className="pulse-live text-[10px] font-mono text-status-executing pl-3">LIVE</span>
+        <span className="pulse-live rounded-full bg-emerald-500/10 px-3 py-1 text-[10px] font-mono text-status-executing ring-1 ring-emerald-500/30">
+          LIVE
+        </span>
       </div>
       <div className="panel-body">
         <DataRow icon={Navigation} label="Nav State" value={robot.navigationState} />

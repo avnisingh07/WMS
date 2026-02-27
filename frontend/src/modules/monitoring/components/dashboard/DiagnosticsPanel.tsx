@@ -37,10 +37,14 @@ export function DiagnosticsPanel({ diagnostics }: Props) {
         <span className="panel-title">Errors & Diagnostics</span>
         <div className="flex items-center gap-2">
           {errors > 0 && (
-            <span className="text-[10px] font-mono font-semibold text-destructive">{errors} ERR</span>
+            <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-destructive">
+              {errors} ERR
+            </span>
           )}
           {warnings > 0 && (
-            <span className="text-[10px] font-mono font-semibold text-warning">{warnings} WARN</span>
+            <span className="rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[10px] font-mono font-semibold text-warning">
+              {warnings} WARN
+            </span>
           )}
         </div>
       </div>
@@ -51,7 +55,7 @@ export function DiagnosticsPanel({ diagnostics }: Props) {
           return (
             <div
               key={i}
-              className={`flex items-start gap-2 p-2 rounded border ${config.bgClass}`}
+              className={`flex items-start gap-2 rounded-md border p-2 ${config.bgClass}`}
             >
               <Icon className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${config.className}`} />
               <div className="flex-1 min-w-0">

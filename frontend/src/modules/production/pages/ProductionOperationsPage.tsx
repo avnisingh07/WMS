@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import {
   checkProductionFMSHealth,
-  createProductionTask,
+  sendProductionActionToFMS,
   saveProductionTaskResponse,
 } from "../api/production.api";
 
@@ -107,7 +107,7 @@ const ProductionOperationsPage = () => {
     try {
       setActionStatus("sending");
 
-      await createProductionTask({
+      const fmsResponse = await sendProductionActionToFMS({
         task_id: taskId,
         action: "MOVE",
         target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
@@ -117,12 +117,13 @@ const ProductionOperationsPage = () => {
       const responsePayload: FMSResponsePayload = {
         task_id: taskId,
         station: stationLabel,
-        robotName: "N/A",
-        robotId: "N/A",
-        status: "CREATED",
-        message: "Production task created",
+        robotName: fmsResponse?.robotName || "UNKNOWN",
+        robotId: fmsResponse?.robotId || "UNKNOWN",
+        status: fmsResponse?.status || "PENDING",
+        message: fmsResponse?.message || "",
       };
 
+      await saveProductionTaskResponse(responsePayload).catch(() => undefined);
       setLastFmsResponse(responsePayload);
       setScans((prev) => [
         { id: generateId(), timestamp: new Date(), type: "DISPATCH", data: stationLabel },
@@ -148,16 +149,16 @@ const ProductionOperationsPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <main className="w-full px-6 py-8">
-        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="bg-background">
+      <main className="w-full px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8">
+        <div className="mb-6 grid gap-3 sm:mb-8 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Scans" value={scans.filter((scan) => scan.type === "QR").length} icon={<QrCode />} />
           <StatCard title="Unique Codes" value={uniqueCodes} icon={<Fingerprint />} />
           <StatCard title="System Status" value={isScanning ? "Running" : "Stopped"} icon={<Activity />} />
           <StatCard title="Session Uptime" value={uptime} icon={<Clock />} />
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3 lg:gap-8">
           <div className="lg:col-span-2">
             <CameraFeed isScanning={isScanning} lastScan={lastScan} onScanResult={handleLocalScan} />
           </div>
@@ -183,7 +184,7 @@ const ProductionOperationsPage = () => {
           />
         </div>
 
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           <ScanLogTable scans={scans} />
         </div>
       </main>

@@ -1,9 +1,21 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { FlaskConical, Factory, LayoutList, Radar } from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar";
 
 interface NavItem {
   title: string;
-  icon: React.ReactNode;
+  icon: JSX.Element;
   path: string;
 }
 
@@ -31,26 +43,30 @@ export function AppSidebar() {
     : testNavItems;
 
   return (
-    <aside className="w-64 h-screen border-r bg-white flex flex-col">
-      <nav className="flex-1 overflow-y-auto p-3">
-        <ul className="space-y-1">
-          {navItems.map((item) => (
-            <li key={item.path}>
-              <button
-                onClick={() => navigate(item.path)}
-                className={`
-                  w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium
-                  transition-colors duration-150
-                  ${isActive(item.path) ? "bg-blue-50 text-blue-700" : "text-gray-700 hover:bg-gray-100"}
-                `}
-              >
-                {item.icon}
-                <span>{item.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </aside>
+    <Sidebar collapsible="icon">
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Pages</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems.map((item) => (
+              <SidebarMenuItem key={item.path}>
+                <SidebarMenuButton
+                  tooltip={item.title}
+                  isActive={isActive(item.path)}
+                  onClick={() => navigate(item.path)}
+                  className="h-10 rounded-lg data-[active=true]:shadow-sm data-[active=true]:ring-1 data-[active=true]:ring-primary/25"
+                >
+                  {item.icon}
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarRail />
+    </Sidebar>
   );
 }

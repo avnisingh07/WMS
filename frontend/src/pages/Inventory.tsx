@@ -297,29 +297,29 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     // Status badge styling with subtle professional colors
     const getStatusStyle = (status: string) => {
         const styles: Record<string, string> = {
-            CREATED: "bg-blue-50 text-blue-700 border-blue-300",
-            ACCEPTED: "bg-green-50 text-green-700 border-green-300",
-            COMPLETED: "bg-gray-50 text-gray-700 border-gray-300",
-            FAILED: "bg-red-50 text-red-700 border-red-300",
-            PENDING: "bg-yellow-50 text-yellow-700 border-yellow-300",
-            IN_PROGRESS: "bg-indigo-50 text-indigo-700 border-indigo-300",
-            CANCELLED: "bg-orange-50 text-orange-700 border-orange-300",
+            CREATED: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-300",
+            ACCEPTED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+            COMPLETED: "border-primary/30 bg-primary/10 text-primary",
+            FAILED: "border-destructive/40 bg-destructive/10 text-destructive",
+            PENDING: "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+            IN_PROGRESS: "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300",
+            CANCELLED: "border-orange-500/35 bg-orange-500/10 text-orange-600 dark:text-orange-300",
         };
-        return styles[status] || "bg-gray-50 text-gray-700 border-gray-300";
+        return styles[status] || "bg-muted/30 text-foreground/90 border-border";
     };
 
     // Row background color based on status - subtle shades
     const getRowStyle = (status: string) => {
         const styles: Record<string, string> = {
-            CREATED: "bg-blue-50 bg-opacity-30 hover:bg-blue-50 hover:bg-opacity-50",
-            ACCEPTED: "bg-green-50 bg-opacity-30 hover:bg-green-50 hover:bg-opacity-50",
-            COMPLETED: "bg-gray-50 bg-opacity-30 hover:bg-gray-50 hover:bg-opacity-50",
-            FAILED: "bg-red-50 bg-opacity-30 hover:bg-red-50 hover:bg-opacity-50",
-            PENDING: "bg-yellow-50 bg-opacity-30 hover:bg-yellow-50 hover:bg-opacity-50",
-            IN_PROGRESS: "bg-indigo-50 bg-opacity-30 hover:bg-indigo-50 hover:bg-opacity-50",
-            CANCELLED: "bg-orange-50 bg-opacity-30 hover:bg-orange-50 hover:bg-opacity-50",
+            CREATED: "bg-sky-500/[0.06] hover:bg-sky-500/[0.12]",
+            ACCEPTED: "bg-emerald-500/[0.06] hover:bg-emerald-500/[0.12]",
+            COMPLETED: "bg-primary/[0.06] hover:bg-primary/[0.12]",
+            FAILED: "bg-destructive/[0.06] hover:bg-destructive/[0.12]",
+            PENDING: "bg-amber-500/[0.06] hover:bg-amber-500/[0.12]",
+            IN_PROGRESS: "bg-violet-500/[0.06] hover:bg-violet-500/[0.12]",
+            CANCELLED: "bg-orange-500/[0.06] hover:bg-orange-500/[0.12]",
         };
-        return styles[status] || "bg-white hover:bg-gray-50";
+        return styles[status] || "bg-card hover:bg-muted/30";
     };
 
     // Highlight search terms
@@ -328,7 +328,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
         const parts = text.split(new RegExp(`(${search})`, 'gi'));
         return parts.map((part, i) => 
             part.toLowerCase() === search.toLowerCase() 
-                ? <mark key={i} className="bg-yellow-200 px-1 rounded">{part}</mark>
+                ? <mark key={i} className="rounded bg-warning/30 px-1 text-foreground">{part}</mark>
                 : part
         );
     };
@@ -348,7 +348,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     const LoadingSkeleton = () => (
         <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
-                <div key={i} className="h-16 bg-gray-200 animate-pulse rounded-lg"></div>
+                <div key={i} className="h-16 bg-muted animate-pulse rounded-lg"></div>
             ))}
         </div>
     );
@@ -357,41 +357,41 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     const CardView = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {processedRows.map((r) => (
-                <div key={r.id} className={`border rounded-lg p-4 transition-all duration-200 hover:shadow-lg ${selectedRows.has(r.id) ? 'ring-2 ring-blue-500 border-blue-500' : 'border-gray-200'} ${getRowStyle(r.status)} shadow-sm bg-white`}>
+                <div key={r.id} className={`border rounded-lg p-4 transition-all duration-200 hover:shadow-lg ${selectedRows.has(r.id) ? 'ring-2 ring-primary/60 border-primary/60' : 'border-border'} ${getRowStyle(r.status)} shadow-sm bg-card`}>
                     <div className="flex items-start justify-between mb-3">
                         <input
                             type="checkbox"
                             checked={selectedRows.has(r.id)}
                             onChange={() => toggleRowSelection(r.id)}
-                            className="mt-1 rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
+                            className="mt-1 rounded border-border text-primary focus:ring-2 focus:ring-ring"
                         />
                         <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${getStatusStyle(r.status)}`}>
                             {r.status}
                         </span>
                     </div>
                     <div className="space-y-3 text-sm">
-                        <div className="border-b border-gray-200 pb-2">
-                            <span className="text-gray-500 text-xs font-medium uppercase tracking-wide">Task ID</span>
-                            <div className="mt-1 font-mono font-semibold text-gray-900">{highlightText(r.task_id)}</div>
+                        <div className="border-b border-border pb-2">
+                            <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Task ID</span>
+                            <div className="mt-1 font-mono font-semibold text-foreground">{highlightText(r.task_id)}</div>
                         </div>
-                        <div className="border-b border-gray-200 pb-2">
-                            <span className="text-gray-500 text-xs font-medium uppercase tracking-wide">Station</span>
-                            <div className="mt-1 font-medium text-gray-900">{highlightText(r.station)}</div>
+                        <div className="border-b border-border pb-2">
+                            <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Station</span>
+                            <div className="mt-1 font-medium text-foreground">{highlightText(r.station)}</div>
                         </div>
-                        <div className="border-b border-gray-200 pb-2">
-                            <span className="text-gray-500 text-xs font-medium uppercase tracking-wide">Robot</span>
+                        <div className="border-b border-border pb-2">
+                            <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Robot</span>
                             <div className="mt-1">
-                                <div className="font-medium text-gray-900">{highlightText(r.robotName)}</div>
-                                <div className="text-xs text-gray-500 font-mono mt-1">{r.robotId}</div>
+                                <div className="font-medium text-foreground">{highlightText(r.robotName)}</div>
+                                <div className="text-xs text-muted-foreground font-mono mt-1">{r.robotId}</div>
                             </div>
                         </div>
                         {r.message && (
-                            <div className="border-b border-gray-200 pb-2">
-                                <span className="text-gray-500 text-xs font-medium uppercase tracking-wide">Message</span>
-                                <p className="mt-1 text-gray-700 line-clamp-2">{r.message}</p>
+                            <div className="border-b border-border pb-2">
+                                <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Message</span>
+                                <p className="mt-1 text-foreground/90 line-clamp-2">{r.message}</p>
                             </div>
                         )}
-                        <div className="flex items-center gap-2 text-xs text-gray-500 pt-1">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
                             <span>{new Date(r.created_at).toLocaleString()}</span>
                         </div>
                     </div>
@@ -414,25 +414,25 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                 {Object.entries(groupedByDate).map(([date, items]) => (
                     <div key={date}>
                         <div className="flex items-center mb-4">
-                            <div className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow">
+                            <div className="rounded-lg border border-border bg-muted px-4 py-2 text-sm font-semibold text-foreground shadow">
                                 {date}
                             </div>
-                            <div className="flex-1 h-px bg-gray-300 ml-4"></div>
-                            <div className="bg-gray-100 text-gray-700 px-3 py-1 rounded-lg text-sm font-medium ml-4 border border-gray-300">
+                            <div className="ml-4 h-px flex-1 bg-border"></div>
+                            <div className="ml-4 rounded-lg border border-border bg-muted/40 px-3 py-1 text-sm font-medium text-foreground/90">
                                 {items.length} tasks
                             </div>
                         </div>
                         <div className="space-y-2 ml-8">
                             {items.map((r) => (
-                                <div key={r.id} className={`flex items-center gap-4 p-3 border-l-4 border-blue-600 rounded-r-lg shadow-sm transition-all duration-200 hover:shadow-md ${getRowStyle(r.status)} bg-white`}>
-                                    <div className="bg-gray-100 text-gray-700 text-xs font-mono w-20 text-center py-1.5 px-2 rounded border border-gray-300">
+                                <div key={r.id} className={`flex items-center gap-4 p-3 border-l-4 border-primary rounded-r-lg shadow-sm transition-all duration-200 hover:shadow-md ${getRowStyle(r.status)} bg-card`}>
+                                    <div className="w-20 rounded border border-border bg-muted/40 px-2 py-1.5 text-center font-mono text-xs text-foreground/90">
                                         {new Date(r.created_at).toLocaleTimeString()}
                                     </div>
                                     <div className="flex-1">
-                                        <div className="font-semibold text-gray-900">{r.task_id}</div>
-                                        <div className="text-sm text-gray-600 mt-1 flex items-center gap-3">
+                                        <div className="font-semibold text-foreground">{r.task_id}</div>
+                                        <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
                                             <span className="font-medium">{r.station}</span>
-                                            <span className="text-gray-400">•</span>
+                                            <span className="text-muted-foreground/80">•</span>
                                             <span>{r.robotName}</span>
                                         </div>
                                     </div>
@@ -449,62 +449,62 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     };
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <div className="p-6 max-w-[1600px] mx-auto">
+        <div className="min-h-full bg-muted/30">
+            <div className="mx-auto max-w-[1600px] p-3 sm:p-4 lg:p-6">
             {/* Toast Notification */}
             {toast && (
-                <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 ${toast.type === 'success' ? 'bg-green-600' : 'bg-red-600'} text-white font-medium border ${toast.type === 'success' ? 'border-green-700' : 'border-red-700'}`}>
+                <div className={`fixed left-1/2 top-4 z-50 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-lg border px-4 py-3 text-center font-medium text-white shadow-lg sm:left-auto sm:right-4 sm:w-auto sm:max-w-none sm:translate-x-0 sm:px-6 ${toast.type === 'success' ? 'border-green-700 bg-green-600' : 'border-red-700 bg-red-600'}`}>
                     {toast.message}
                 </div>
             )}
 
             {/* Header */}
             <div className="mb-6">
-                <div className="flex items-center justify-between mb-2">
+                <div className="mb-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">
+                        <h1 className="text-3xl font-bold text-foreground">
                             Inventory Dashboard
                         </h1>
-                        <p className="text-sm text-gray-600 mt-2 flex items-center gap-2">
+                        <p className="text-sm text-muted-foreground mt-2 flex items-center gap-2">
                             <span className="inline-block w-2 h-2 bg-green-500 rounded-full"></span>
                             Warehouse Management System - Real-time Task Tracking
                         </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                         <button
                             onClick={() => loadActivePage(operationMode, page, pageSize)}
-                            className="p-2 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all shadow-sm"
+                            className="p-2 bg-card border-2 border-border text-foreground/90 rounded-lg hover:bg-muted/30 hover:border-border transition-all shadow-sm"
                             title="Refresh"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                             </svg>
                         </button>
-                        <label className="flex items-center gap-2 text-sm cursor-pointer px-3 py-2 bg-white rounded-lg border-2 border-gray-300 hover:border-gray-400 transition-all shadow-sm">
+                        <label className="flex items-center gap-2 text-sm cursor-pointer px-3 py-2 bg-card rounded-lg border-2 border-border hover:border-border transition-all shadow-sm">
                             <input
                                 type="checkbox"
                                 checked={autoRefresh}
                                 onChange={(e) => setAutoRefresh(e.target.checked)}
-                                className="rounded border-gray-400 text-blue-600 focus:ring-2 focus:ring-blue-500"
+                                className="rounded border-border text-primary focus:ring-2 focus:ring-ring"
                             />
-                            <span className="font-medium text-gray-700">Auto-refresh (5s)</span>
+                            <span className="font-medium text-foreground/90">Auto-refresh (5s)</span>
                         </label>
                     </div>
                 </div>
 
                 {!lockedMode && (
-                    <div className="flex items-center gap-3 mb-4">
-                        <span className="text-sm font-semibold text-gray-600">
+                    <div className="mb-4 flex flex-wrap items-center gap-3">
+                        <span className="text-sm font-semibold text-muted-foreground">
                             Mode:
                         </span>
 
-                        <div className="flex border border-gray-300 rounded-lg overflow-hidden">
+                        <div className="flex border border-border rounded-lg overflow-hidden">
                             <button
                                 onClick={() => setOperationMode("test")}
                                 className={`px-4 py-2 text-sm font-medium transition-all ${
                                     operationMode === "test"
-                                        ? "bg-blue-600 text-white"
-                                        : "bg-white text-gray-700 hover:bg-gray-50"
+                                        ? "bg-primary text-primary-foreground"
+                                        : "bg-card text-foreground/90 hover:bg-muted/30"
                                 }`}
                             >
                                 Test
@@ -514,8 +514,8 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                 onClick={() => setOperationMode("production")}
                                 className={`px-4 py-2 text-sm font-medium transition-all ${
                                     operationMode === "production"
-                                        ? "bg-blue-600 text-white"
-                                        : "bg-white text-gray-700 hover:bg-gray-50"
+                                        ? "bg-primary text-primary-foreground"
+                                        : "bg-card text-foreground/90 hover:bg-muted/30"
                                 }`}
                             >
                                 Production
@@ -526,30 +526,30 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-                    <div className="bg-white border-2 border-gray-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-                        <div className="text-xs text-gray-500 uppercase font-semibold tracking-wide">Total Tasks</div>
-                        <div className="text-3xl font-bold mt-1 text-gray-900">{stats.total}</div>
-                        <div className="text-xs text-gray-400 mt-1">All records</div>
+                    <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
+                        <div className="text-xs text-muted-foreground uppercase font-semibold tracking-wide">Total Tasks</div>
+                        <div className="text-3xl font-bold mt-1 text-foreground">{stats.total}</div>
+                        <div className="text-xs text-muted-foreground/80 mt-1">All records</div>
                     </div>
-                    <div className="bg-white border-2 border-blue-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-                        <div className="text-xs text-blue-600 uppercase font-semibold tracking-wide">Filtered</div>
-                        <div className="text-3xl font-bold mt-1 text-blue-700">{stats.filtered}</div>
-                        <div className="text-xs text-gray-400 mt-1">Current view</div>
+                    <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
+                        <div className="text-xs text-primary uppercase font-semibold tracking-wide">Filtered</div>
+                        <div className="text-3xl font-bold mt-1 text-primary">{stats.filtered}</div>
+                        <div className="text-xs text-muted-foreground/80 mt-1">Current view</div>
                     </div>
-                    <div className="bg-white border-2 border-indigo-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
+                    <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
                         <div className="text-xs text-indigo-600 uppercase font-semibold tracking-wide">Robots</div>
                         <div className="text-3xl font-bold mt-1 text-indigo-700">{stats.uniqueRobots}</div>
-                        <div className="text-xs text-gray-400 mt-1">Active robots</div>
+                        <div className="text-xs text-muted-foreground/80 mt-1">Active robots</div>
                     </div>
-                    <div className="bg-white border-2 border-green-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
+                    <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
                         <div className="text-xs text-green-600 uppercase font-semibold tracking-wide">Stations</div>
                         <div className="text-3xl font-bold mt-1 text-green-700">{stats.uniqueStations}</div>
-                        <div className="text-xs text-gray-400 mt-1">Work stations</div>
+                        <div className="text-xs text-muted-foreground/80 mt-1">Work stations</div>
                     </div>
-                    <div className="bg-white border-2 border-gray-200 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-                        <div className="text-xs text-gray-500 uppercase font-semibold tracking-wide">Selected</div>
-                        <div className="text-3xl font-bold mt-1 text-gray-900">{selectedRows.size}</div>
-                        <div className="text-xs text-gray-400 mt-1">Items selected</div>
+                    <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
+                        <div className="text-xs text-muted-foreground uppercase font-semibold tracking-wide">Selected</div>
+                        <div className="text-3xl font-bold mt-1 text-foreground">{selectedRows.size}</div>
+                        <div className="text-xs text-muted-foreground/80 mt-1">Items selected</div>
                     </div>
                 </div>
 
@@ -564,21 +564,21 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
             </div>
 
             {/* Filters and Controls */}
-            <div className="bg-white border border-gray-200 rounded-lg p-4 mb-4 shadow-sm">
+            <div className="mb-4 rounded-lg border border-border bg-card p-3 shadow-sm sm:p-4">
                 <div className="flex flex-wrap gap-3 mb-3">
                     {/* Search */}
-                    <div className="flex-1 min-w-[200px]">
+                    <div className="min-w-0 flex-1">
                         <div className="relative">
                             <input
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
                                 placeholder="Search task, station, robot, message..."
-                                className="w-full border border-gray-300 rounded-lg px-4 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                                className="w-full border border-border rounded-lg px-4 py-2 pr-10 text-sm transition-all focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                             {searchInput && (
                                 <button
                                     onClick={() => setSearchInput("")}
-                                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
+                                    className="absolute right-3 top-2.5 text-muted-foreground/80 hover:text-muted-foreground"
                                 >
                                     ✕
                                 </button>
@@ -590,7 +590,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-card sm:w-auto"
                     >
                         <option value="all">All Status</option>
                         {uniqueStatus.map(s => (
@@ -603,14 +603,14 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                         type="date"
                         value={dateRange.start}
                         onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
                         placeholder="From"
                     />
                     <input
                         type="date"
                         value={dateRange.end}
                         onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
                         placeholder="To"
                     />
 
@@ -618,7 +618,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                     <select
                         value={pageSize}
                         onChange={(e) => loadActivePage(operationMode, 1, Number(e.target.value))}
-                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-card sm:w-auto"
                     >
                         <option value={25}>25 per page</option>
                         <option value={50}>50 per page</option>
@@ -629,50 +629,50 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                     {/* Clear Filters */}
                     <button
                         onClick={clearFilters}
-                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-all border border-gray-300"
+                        className="rounded-lg border border-border bg-muted/40 px-4 py-2 text-sm font-medium text-foreground/90 transition-all hover:bg-muted"
                     >
                         Clear Filters
                     </button>
                 </div>
 
                 {/* View Mode and Actions */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <span className="text-sm text-gray-600 font-medium">View:</span>
-                        <div className="flex border border-gray-300 rounded-lg overflow-hidden">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm text-muted-foreground font-medium">View:</span>
+                        <div className="flex border border-border rounded-lg overflow-hidden">
                             <button
                                 onClick={() => setViewMode("table")}
-                                className={`px-4 py-2 text-sm font-medium transition-all ${viewMode === "table" ? "bg-blue-600 text-white" : "bg-white hover:bg-gray-50 text-gray-700"}`}
+                                className={`px-4 py-2 text-sm font-medium transition-all ${viewMode === "table" ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted/30 text-foreground/90"}`}
                             >
                                 Table
                             </button>
                             <button
                                 onClick={() => setViewMode("cards")}
-                                className={`px-4 py-2 text-sm font-medium border-x border-gray-300 transition-all ${viewMode === "cards" ? "bg-blue-600 text-white" : "bg-white hover:bg-gray-50 text-gray-700"}`}
+                                className={`px-4 py-2 text-sm font-medium border-x border-border transition-all ${viewMode === "cards" ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted/30 text-foreground/90"}`}
                             >
                                 Cards
                             </button>
                             <button
                                 onClick={() => setViewMode("timeline")}
-                                className={`px-4 py-2 text-sm font-medium transition-all ${viewMode === "timeline" ? "bg-blue-600 text-white" : "bg-white hover:bg-gray-50 text-gray-700"}`}
+                                className={`px-4 py-2 text-sm font-medium transition-all ${viewMode === "timeline" ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted/30 text-foreground/90"}`}
                             >
                                 Timeline
                             </button>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {selectedRows.size > 0 && (
                             <button
                                 onClick={() => setSelectedRows(new Set())}
-                                className="px-3 py-2 text-sm text-gray-600 hover:text-gray-800 font-medium"
+                                className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground font-medium"
                             >
                                 Clear Selection ({selectedRows.size})
                             </button>
                         )}
                         <button
                             onClick={exportCSV}
-                            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all shadow-sm flex items-center gap-2"
+                            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -684,9 +684,9 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
 
                 {/* Column Visibility (for table view) */}
                 {viewMode === "table" && (
-                    <div className="mt-3 pt-3 border-t border-gray-200">
+                    <div className="mt-3 pt-3 border-t border-border">
                         <details className="text-sm">
-                            <summary className="cursor-pointer text-gray-600 hover:text-gray-800 font-medium">Column Visibility</summary>
+                            <summary className="cursor-pointer text-muted-foreground hover:text-foreground font-medium">Column Visibility</summary>
                             <div className="flex gap-4 mt-3 flex-wrap">
                                 {Object.keys(visibleColumns).map(col => (
                                     <label key={col} className="flex items-center gap-2 cursor-pointer">
@@ -694,9 +694,9 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                             type="checkbox"
                                             checked={visibleColumns[col as keyof typeof visibleColumns]}
                                             onChange={(e) => setVisibleColumns({ ...visibleColumns, [col]: e.target.checked })}
-                                            className="rounded border-gray-300 text-blue-600"
+                                            className="rounded border-border text-primary"
                                         />
-                                        <span className="capitalize text-gray-700">{col.replace('_', ' ')}</span>
+                                        <span className="capitalize text-foreground/90">{col.replace('_', ' ')}</span>
                                     </label>
                                 ))}
                             </div>
@@ -710,9 +710,9 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
 
             {/* Error State */}
             {error && (
-                <div className="bg-red-50 border-2 border-red-300 text-red-700 px-6 py-4 rounded-lg shadow-sm">
+                <div className="rounded-lg border-2 border-destructive/30 bg-destructive/10 px-6 py-4 text-destructive shadow-sm">
                     <div className="flex items-start gap-3">
-                        <svg className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="mt-0.5 h-6 w-6 shrink-0 text-destructive" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <div>
@@ -725,15 +725,15 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
 
             {/* Empty State */}
             {!loading && !error && processedRows.length === 0 && (
-                <div className="text-center py-16 bg-white rounded-lg border-2 border-dashed border-gray-300">
-                    <svg className="w-16 h-16 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="text-center py-16 bg-card rounded-lg border-2 border-dashed border-border">
+                    <svg className="w-16 h-16 mx-auto text-muted-foreground/80 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                     </svg>
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No tasks found</h3>
-                    <p className="text-gray-600 mb-4">Try adjusting your filters or search terms</p>
+                    <h3 className="text-xl font-semibold text-foreground mb-2">No tasks found</h3>
+                    <p className="text-muted-foreground mb-4">Try adjusting your filters or search terms</p>
                     <button
                         onClick={clearFilters}
-                        className="bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 transition-all shadow-sm"
+                        className="rounded-lg bg-primary px-6 py-2 font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90"
                     >
                         Reset Filters
                     </button>
@@ -744,66 +744,66 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
             {!loading && !error && processedRows.length > 0 && (
                 <>
                     {viewMode === "table" && (
-                        <div className="border rounded-lg overflow-hidden bg-white shadow-sm">
+                        <div className="overflow-x-auto rounded-lg border bg-card shadow-sm">
                             <Table>
                                 <TableHeader>
-                                    <tr className="bg-gray-800 text-white">
-                                        <TableHead className="w-10 text-white">
+                                    <tr className="bg-muted text-foreground">
+                                        <TableHead className="w-10 text-foreground">
                                             <input
                                                 type="checkbox"
                                                 checked={selectedRows.size === processedRows.length && processedRows.length > 0}
                                                 onChange={selectAll}
-                                                className="rounded border-white"
+                                                className="rounded border-border"
                                             />
                                         </TableHead>
-                                        <TableHead className="w-10 text-white"></TableHead>
+                                        <TableHead className="w-10 text-foreground"></TableHead>
                                         {visibleColumns.task_id && (
-                                            <TableHead className="cursor-pointer hover:bg-gray-700 transition-colors text-white" onClick={() => handleSort("task_id")}>
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("task_id")}>
                                                 <div className="flex items-center gap-2 font-semibold">
                                                     Task ID
                                                     {sortField === "task_id" && (
-                                                        <span className="text-blue-300">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
                                                 </div>
                                             </TableHead>
                                         )}
                                         {visibleColumns.station && (
-                                            <TableHead className="cursor-pointer hover:bg-gray-700 transition-colors text-white" onClick={() => handleSort("station")}>
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("station")}>
                                                 <div className="flex items-center gap-2 font-semibold">
                                                     Station
                                                     {sortField === "station" && (
-                                                        <span className="text-blue-300">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
                                                 </div>
                                             </TableHead>
                                         )}
                                         {visibleColumns.robotName && (
-                                            <TableHead className="cursor-pointer hover:bg-gray-700 transition-colors text-white" onClick={() => handleSort("robotName")}>
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("robotName")}>
                                                 <div className="flex items-center gap-2 font-semibold">
                                                     Robot
                                                     {sortField === "robotName" && (
-                                                        <span className="text-blue-300">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
                                                 </div>
                                             </TableHead>
                                         )}
                                         {visibleColumns.status && (
-                                            <TableHead className="cursor-pointer hover:bg-gray-700 transition-colors text-white" onClick={() => handleSort("status")}>
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("status")}>
                                                 <div className="flex items-center gap-2 font-semibold">
                                                     Status
                                                     {sortField === "status" && (
-                                                        <span className="text-blue-300">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
                                                 </div>
                                             </TableHead>
                                         )}
-                                        {visibleColumns.message && <TableHead className="text-white font-semibold">Message</TableHead>}
+                                        {visibleColumns.message && <TableHead className="font-semibold text-foreground">Message</TableHead>}
                                         {visibleColumns.created_at && (
-                                            <TableHead className="cursor-pointer hover:bg-gray-700 transition-colors text-white" onClick={() => handleSort("created_at")}>
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("created_at")}>
                                                 <div className="flex items-center gap-2 font-semibold">
                                                     Created
                                                     {sortField === "created_at" && (
-                                                        <span className="text-blue-300">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
                                                 </div>
                                             </TableHead>
@@ -813,39 +813,39 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                 <TableBody>
                                     {processedRows.map((r, index) => (
                                         <React.Fragment key={r.id}>
-                                            <TableRow className={`transition-all duration-200 ${getRowStyle(r.status)} ${selectedRows.has(r.id) ? 'ring-2 ring-blue-500 ring-inset' : ''}`}>
+                                            <TableRow className={`transition-all duration-200 ${getRowStyle(r.status)} ${selectedRows.has(r.id) ? 'ring-2 ring-primary/60 ring-inset' : ''}`}>
                                                 <TableCell>
                                                     <input
                                                         type="checkbox"
                                                         checked={selectedRows.has(r.id)}
                                                         onChange={() => toggleRowSelection(r.id)}
-                                                        className="rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
+                                                        className="rounded border-border text-primary focus:ring-2 focus:ring-ring"
                                                     />
                                                 </TableCell>
                                                 <TableCell>
                                                     <button
                                                         onClick={() => toggleRowExpansion(r.id)}
-                                                        className="text-gray-500 hover:text-blue-600 transition-colors p-1"
+                                                        className="p-1 text-muted-foreground transition-colors hover:text-primary"
                                                     >
                                                         {expandedRows.has(r.id) ? "▼" : "▶"}
                                                     </button>
                                                 </TableCell>
                                                 {visibleColumns.task_id && (
-                                                    <TableCell className="font-mono text-sm font-medium text-gray-900">
+                                                    <TableCell className="font-mono text-sm font-medium text-foreground">
                                                         {highlightText(r.task_id)}
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.station && (
                                                     <TableCell>
-                                                        <span className="text-gray-700 font-medium">
+                                                        <span className="text-foreground/90 font-medium">
                                                             {highlightText(r.station)}
                                                         </span>
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.robotName && (
                                                     <TableCell>
-                                                        <div className="font-medium text-gray-900">{highlightText(r.robotName)}</div>
-                                                        <div className="text-xs text-gray-500 font-mono">{r.robotId}</div>
+                                                        <div className="font-medium text-foreground">{highlightText(r.robotName)}</div>
+                                                        <div className="text-xs text-muted-foreground font-mono">{r.robotId}</div>
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.status && (
@@ -857,13 +857,13 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                 )}
                                                 {visibleColumns.message && (
                                                     <TableCell className="max-w-xs">
-                                                        <div className="truncate text-gray-700">{r.message ?? <span className="text-gray-400 italic">-</span>}</div>
+                                                        <div className="truncate text-foreground/90">{r.message ?? <span className="text-muted-foreground/80 italic">-</span>}</div>
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.created_at && (
                                                     <TableCell className="text-sm">
-                                                        <div className="font-medium text-gray-900">{new Date(r.created_at).toLocaleDateString()}</div>
-                                                        <div className="text-xs text-gray-500">
+                                                        <div className="font-medium text-foreground">{new Date(r.created_at).toLocaleDateString()}</div>
+                                                        <div className="text-xs text-muted-foreground">
                                                             {new Date(r.created_at).toLocaleTimeString()}
                                                         </div>
                                                     </TableCell>
@@ -871,29 +871,29 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                             </TableRow>
                                             {expandedRows.has(r.id) && (
                                                 <tr>
-                                                    <td colSpan={Object.values(visibleColumns).filter(Boolean).length + 2} className="bg-gray-50 p-6 border-t border-b border-gray-200">
+                                                    <td colSpan={Object.values(visibleColumns).filter(Boolean).length + 2} className="bg-muted/30 p-6 border-t border-b border-border">
                                                         <div className="space-y-4 text-sm">
-                                                            <div className="flex items-center gap-2 text-base font-semibold text-gray-800 mb-3 border-b border-gray-300 pb-2">
+                                                            <div className="flex items-center gap-2 text-base font-semibold text-foreground mb-3 border-b border-border pb-2">
                                                                 Detailed Information
                                                             </div>
-                                                            <div className="grid grid-cols-2 gap-4">
-                                                                <div className="bg-white p-3 rounded border border-gray-200">
-                                                                    <strong className="text-gray-600 text-xs uppercase tracking-wide">Task ID</strong>
-                                                                    <div className="font-mono mt-1 text-gray-900">{r.task_id}</div>
+                                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                                                <div className="bg-card p-3 rounded border border-border">
+                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Task ID</strong>
+                                                                    <div className="font-mono mt-1 text-foreground">{r.task_id}</div>
                                                                 </div>
-                                                                <div className="bg-white p-3 rounded border border-gray-200">
-                                                                    <strong className="text-gray-600 text-xs uppercase tracking-wide">Robot Details</strong>
-                                                                    <div className="mt-1 text-gray-900">
+                                                                <div className="bg-card p-3 rounded border border-border">
+                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Robot Details</strong>
+                                                                    <div className="mt-1 text-foreground">
                                                                         <div className="font-medium">{r.robotName}</div>
-                                                                        <div className="text-xs text-gray-600 font-mono mt-1">ID: {r.robotId}</div>
+                                                                        <div className="text-xs text-muted-foreground font-mono mt-1">ID: {r.robotId}</div>
                                                                     </div>
                                                                 </div>
-                                                                <div className="bg-white p-3 rounded border border-gray-200">
-                                                                    <strong className="text-gray-600 text-xs uppercase tracking-wide">Station</strong>
-                                                                    <div className="mt-1 text-gray-900 font-medium">{r.station}</div>
+                                                                <div className="bg-card p-3 rounded border border-border">
+                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Station</strong>
+                                                                    <div className="mt-1 text-foreground font-medium">{r.station}</div>
                                                                 </div>
-                                                                <div className="bg-white p-3 rounded border border-gray-200">
-                                                                    <strong className="text-gray-600 text-xs uppercase tracking-wide">Status</strong>
+                                                                <div className="bg-card p-3 rounded border border-border">
+                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Status</strong>
                                                                     <div className="mt-1">
                                                                         <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${getStatusStyle(r.status)}`}>
                                                                             {r.status}
@@ -902,14 +902,14 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                                 </div>
                                                             </div>
                                                             {r.message && (
-                                                                <div className="bg-white p-3 rounded border border-gray-200">
-                                                                    <strong className="text-gray-600 text-xs uppercase tracking-wide">Message</strong>
-                                                                    <div className="mt-1 text-gray-700 whitespace-pre-wrap">{r.message}</div>
+                                                                <div className="bg-card p-3 rounded border border-border">
+                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Message</strong>
+                                                                    <div className="mt-1 text-foreground/90 whitespace-pre-wrap">{r.message}</div>
                                                                 </div>
                                                             )}
-                                                            <div className="bg-white p-3 rounded border border-gray-200">
-                                                                <strong className="text-gray-600 text-xs uppercase tracking-wide">Timestamp</strong>
-                                                                <div className="mt-1 text-gray-900 font-mono text-sm">{new Date(r.created_at).toLocaleString()}</div>
+                                                            <div className="bg-card p-3 rounded border border-border">
+                                                                <strong className="text-muted-foreground text-xs uppercase tracking-wide">Timestamp</strong>
+                                                                <div className="mt-1 text-foreground font-mono text-sm">{new Date(r.created_at).toLocaleString()}</div>
                                                             </div>
                                                         </div>
                                                     </td>
@@ -926,44 +926,44 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                     {viewMode === "timeline" && <TimelineView />}
 
                     {/* Pagination */}
-                    <div className="flex items-center justify-between mt-6 bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-                        <div className="text-sm text-gray-600">
-                            Showing <strong className="text-gray-900">{processedRows.length}</strong> of <strong className="text-gray-900">{total}</strong> items
+                    <div className="mt-6 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+                        <div className="text-sm text-muted-foreground">
+                            Showing <strong className="text-foreground">{processedRows.length}</strong> of <strong className="text-foreground">{total}</strong> items
                             {selectedRows.size > 0 && (
                                 <span className="ml-2">
-                                    • <strong className="text-blue-600">{selectedRows.size}</strong> selected
+                                    • <strong className="text-primary">{selectedRows.size}</strong> selected
                                 </span>
                             )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <button
                                 onClick={() => loadActivePage(operationMode, 1, pageSize)}
                                 disabled={page === 1}
-                                className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
+                                className="px-3 py-2 bg-card text-foreground/90 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/30 transition-all text-sm font-medium border border-border"
                             >
                                 First
                             </button>
                             <button
                                 onClick={() => loadActivePage(operationMode, Math.max(1, page - 1), pageSize)}
                                 disabled={page === 1}
-                                className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
+                                className="px-3 py-2 bg-card text-foreground/90 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/30 transition-all text-sm font-medium border border-border"
                             >
                                 ← Previous
                             </button>
-                            <div className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">
+                            <div className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                                 Page {page} of {totalPages}
                             </div>
                             <button
                                 onClick={() => loadActivePage(operationMode, Math.min(totalPages, page + 1), pageSize)}
                                 disabled={page === totalPages}
-                                className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
+                                className="px-3 py-2 bg-card text-foreground/90 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/30 transition-all text-sm font-medium border border-border"
                             >
                                 Next →
                             </button>
                             <button
                                 onClick={() => loadActivePage(operationMode, totalPages, pageSize)}
                                 disabled={page === totalPages}
-                                className="px-3 py-2 bg-white text-gray-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-all text-sm font-medium border border-gray-300"
+                                className="px-3 py-2 bg-card text-foreground/90 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/30 transition-all text-sm font-medium border border-border"
                             >
                                 Last
                             </button>

@@ -8,37 +8,40 @@ import { Activity } from "lucide-react";
 
 const Index = () => {
   return (
-    <div className="min-h-screen bg-background p-4 flex flex-col gap-3">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Activity className="w-5 h-5 text-primary" />
-          <h1 className="text-sm font-semibold text-foreground tracking-tight">WMS Task Monitor</h1>
-          <span className="text-[10px] font-mono text-muted-foreground ml-2">v2.1.0</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="pulse-live text-[10px] font-mono text-status-executing pl-3">CONNECTED</span>
-          <span className="text-[10px] font-mono text-muted-foreground">
-            {new Date().toLocaleTimeString("en-US", { hour12: false })}
-          </span>
-        </div>
-      </div>
-
-      {/* Summary Bar */}
-      <SummaryBar task={mockTask} />
-
-      {/* Main Content Grid */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-3">
-        {/* Left Column */}
-        <div className="flex flex-col gap-3">
-          <TaskTimeline events={mockTask.timeline} />
-          <DiagnosticsPanel diagnostics={mockTask.diagnostics} />
+    <div className="bg-background px-3 py-4 sm:px-4 lg:px-6">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/80 px-4 py-3 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-lg bg-primary/10 p-2 text-primary">
+              <Activity className="h-4 w-4" />
+            </div>
+            <h1 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">WMS Task Monitor</h1>
+            <span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+              v2.1.0
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="pulse-live rounded-full bg-emerald-500/10 px-3 py-1 text-[10px] font-mono text-status-executing ring-1 ring-emerald-500/30">
+              CONNECTED
+            </span>
+            <span className="rounded-md border border-border bg-muted/40 px-2 py-1 text-[10px] font-mono text-muted-foreground">
+              {new Date().toLocaleTimeString("en-US", { hour12: false })}
+            </span>
+          </div>
         </div>
 
-        {/* Right Column */}
-        <div className="flex flex-col gap-3">
-          <RobotPanel robot={mockTask.robot} anomalies={mockTask.anomalies} />
-          <PlannerPanel planner={mockTask.planner} />
+        <SummaryBar task={mockTask} />
+
+        <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-[1fr_340px]">
+          <div className="flex flex-col gap-3">
+            <TaskTimeline events={mockTask.timeline} />
+            <DiagnosticsPanel diagnostics={mockTask.diagnostics} />
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <RobotPanel robot={mockTask.robot} anomalies={mockTask.anomalies} />
+            <PlannerPanel planner={mockTask.planner} />
+          </div>
         </div>
       </div>
     </div>

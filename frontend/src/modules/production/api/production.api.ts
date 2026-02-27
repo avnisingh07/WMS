@@ -40,6 +40,20 @@ export const createProductionTask = async (task: ProductionTaskPayload) => {
   return res.json();
 };
 
+export const sendProductionActionToFMS = async (task: ProductionTaskPayload) => {
+  const res = await fetch(`${PRODUCTION_API}/tasks/execute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(task),
+  });
+
+  if (!res.ok) {
+    throw new Error(await res.text());
+  }
+
+  return res.json();
+};
+
 export const saveProductionTaskResponse = async (response: TaskResponsePayload) => {
   const res = await fetch(`${PRODUCTION_API}/response`, {
     method: "POST",

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createProductionTaskHandler,
+  executeProductionTaskHandler,
   getProductionFmsHealthHandler,
   getProductionInventoryHandler,
   getProductionMonitoringHandler,
@@ -11,6 +12,7 @@ import {
 const productionRouter = Router();
 
 productionRouter.post("/tasks", createProductionTaskHandler);
+productionRouter.post("/tasks/execute", executeProductionTaskHandler);
 productionRouter.post("/tasks/accepted", markProductionTaskAcceptedHandler);
 productionRouter.post("/response", saveProductionResponseHandler);
 productionRouter.get("/inventory", getProductionInventoryHandler);

@@ -24,28 +24,24 @@ export function SummaryBar({ task }: Props) {
 
   return (
     <div className="panel">
-      <div className="flex items-center gap-6 px-4 py-3 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Hash className="w-3.5 h-3.5 text-muted-foreground" />
-          <div>
+      <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+          <div className="mb-1 flex items-center gap-2">
+            <Hash className="h-3.5 w-3.5 text-muted-foreground" />
             <div className="data-label">Task ID</div>
-            <div className="data-value">{task.taskId}</div>
           </div>
+          <div className="data-value">{task.taskId}</div>
         </div>
 
-        <div className="w-px h-8 bg-border" />
-
-        <div className="flex items-center gap-2">
-          <Bot className="w-3.5 h-3.5 text-muted-foreground" />
-          <div>
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+          <div className="mb-1 flex items-center gap-2">
+            <Bot className="h-3.5 w-3.5 text-muted-foreground" />
             <div className="data-label">Robot ID</div>
-            <div className="data-value">{task.robotId}</div>
           </div>
+          <div className="data-value">{task.robotId}</div>
         </div>
 
-        <div className="w-px h-8 bg-border" />
-
-        <div>
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
           <div className="data-label">State</div>
           <span className={`status-badge ${stateClass[task.currentState]}`}>
             {task.currentState === "EXECUTING" && (
@@ -55,38 +51,30 @@ export function SummaryBar({ task }: Props) {
           </span>
         </div>
 
-        <div className="w-px h-8 bg-border" />
-
-        <div className="flex items-center gap-2">
-          <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-          <div>
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+          <div className="mb-1 flex items-center gap-2">
+            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <div className="data-label">Elapsed</div>
-            <div className="data-value">{formatElapsed(task.elapsedTime)}</div>
           </div>
+          <div className="data-value">{formatElapsed(task.elapsedTime)}</div>
         </div>
 
-        <div className="w-px h-8 bg-border" />
-
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="w-3.5 h-3.5 text-muted-foreground" />
-          <div>
+        <div className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+          <div className="mb-1 flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground" />
             <div className="data-label">Result</div>
-            <div className="data-value">{task.result}</div>
           </div>
+          <div className="data-value">{task.result}</div>
         </div>
 
-        {/* Elevated abort reason */}
         {isAborted && task.abortReason && (
-          <>
-            <div className="w-px h-8 bg-border" />
-            <div className="flex items-center gap-2 anomaly-critical">
+            <div className="anomaly-critical flex items-center gap-2 px-3 py-2">
               <AlertOctagon className="w-4 h-4 shrink-0" />
               <div>
                 <div className="data-label text-destructive">Abort Reason</div>
                 <div className="text-xs font-mono-data font-semibold">{task.abortReason}</div>
               </div>
             </div>
-          </>
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import {
   createProductionTask,
+  executeProductionTaskViaFms,
   getProductionFmsHealth,
   getProductionInventoryPage,
   getProductionMonitoringSnapshot,
@@ -10,11 +11,25 @@ import {
 
 export const createProductionTaskHandler = async (req: Request, res: Response) => {
   try {
-    await createProductionTask(req.body);
-    res.status(201).json({ status: "created" });
+    const task = await createProductionTask(req.body);
+    res.status(201).json({ status: "created", task });
   } catch (err: any) {
     const statusCode = String(err.message || "").startsWith("Invalid production") ? 400 : 500;
     res.status(statusCode).json({ status: "error", message: err.message });
+  }
+};
+
+export const executeProductionTaskHandler = async (req: Request, res: Response) => {
+  try {
+    const result = await executeProductionTaskViaFms(req.body);
+    res.status(result.statusCode).json(result.body);
+  } catch (err: any) {
+    const invalidPayload = String(err.message || "").startsWith("Invalid production execute");
+    res.status(err.status ?? (invalidPayload ? 400 : 500)).json({
+      status: "error",
+      message: err.message ?? "Failed to execute production task",
+      details: err.details,
+    });
   }
 };
 

@@ -1,6 +1,6 @@
 // DashboardHeader.tsx
 import type { ReactNode } from "react";
-import { Warehouse, Bell, User } from "lucide-react";
+import { Bell, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ModePageToggle } from "@/components/ModePageToggle";
@@ -16,25 +16,28 @@ export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
 
   return (
     <header
-      className={`sticky top-0 z-50 h-16 border-b bg-card/80 backdrop-blur-sm ${
-        isProduction ? "border-emerald-200" : "border-blue-200"
+      className={`fixed inset-x-0 top-0 z-50 h-16 border-b bg-card/80 backdrop-blur-sm ${
+        isProduction ? "border-emerald-500/25" : "border-primary/25"
       }`}
     >
-      <div className="flex h-full w-full items-center justify-between px-6 bg-white">
-        <div className="flex items-center gap-4">
+      <div className="flex h-full w-full items-center justify-between gap-2 bg-card px-3 sm:px-4 lg:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           {children}
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-            <img src="kalyaniLogo.png"/>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 sm:h-10 sm:w-10">
+            <img src="/kalyaniLogo.png" alt="Kalyani logo" />
           </div>
-          <div>
-            <p className="font-mono font-bold text-xls text-muted-foreground text-black">
+          <div className="min-w-0">
+            <p className="truncate font-mono text-sm font-bold text-foreground sm:hidden">
+              Kalyani WMS
+            </p>
+            <p className="hidden truncate font-mono text-sm font-bold text-foreground sm:block lg:text-base">
               Kalyani Warehouse Management System
             </p>
             <span
-              className={`inline-flex mt-1 items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+              className={`mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:mt-1 ${
                 isProduction
-                  ? "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"
-                  : "bg-blue-100 text-blue-700 ring-1 ring-blue-200"
+                  ? "bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-400"
+                  : "bg-primary/15 text-primary ring-1 ring-primary/30"
               }`}
             >
               {isProduction ? "Production Domain" : "Test Domain"}
@@ -42,13 +45,15 @@ export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <ModePageToggle />
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="hidden md:block">
+            <ModePageToggle />
+          </div>
           <ThemeToggle />
           <Button
             variant="ghost"
             size="icon"
-            className="relative text-muted-foreground hover:text-foreground hover:bg-gray-100"
+            className="relative hidden text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
           >
             <Bell className="h-5 w-5" />
             <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-success " />
@@ -56,7 +61,7 @@ export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:text-foreground hover:bg-gray-100"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <User className="h-5 w-5" />
           </Button>

@@ -6,17 +6,16 @@ import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 
 export function AppLayout() {
   return (
-    <SidebarProvider className="flex h-svh w-full flex-col overflow-hidden">
+    <SidebarProvider className="flex min-h-svh w-full flex-col overflow-hidden bg-background">
       <DashboardHeader>
         <SidebarTrigger className="-ml-1" />
       </DashboardHeader>
 
-      {/* Everything below header */}
-      <div className="flex w-full flex-1 min-h-0">
+      <div className="flex min-h-0 w-full flex-1 flex-col pt-16 md:flex-row">
         <AppSidebar />
 
-        <SidebarInset className="flex-1 min-h-0">
-          <main className="h-full w-full overflow-auto p-6">
+        <SidebarInset className="min-h-0 flex-1">
+          <main className="h-full w-full overflow-auto bg-gradient-to-b from-background via-background to-muted/20">
             <Outlet />
           </main>
         </SidebarInset>

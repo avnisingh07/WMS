@@ -154,15 +154,15 @@ export const ControlPanel = ({
             Scanner Controls
           </p>
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <Button
             onClick={onStart}
             disabled={isScanning}
             variant="outline"
             className={cn(
-              "group relative h-24 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200",
+              "group relative h-16 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200 sm:h-24",
               !isScanning
-                ? "border-emerald-500/40 bg-emerald-500/5 text-gray-500 hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-black hover:shadow-lg hover:shadow-emerald-500/20"
+                ? "border-emerald-500/40 bg-emerald-500/5 text-muted-foreground hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-foreground hover:shadow-lg hover:shadow-emerald-500/20"
                 : "border-border/50 opacity-50"
             )}
           >
@@ -180,9 +180,9 @@ export const ControlPanel = ({
             disabled={!isScanning}
             variant="outline"
             className={cn(
-              "group relative h-24 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200",
+              "group relative h-16 flex-col gap-2.5 overflow-hidden border-2 transition-all duration-200 sm:h-24",
               isScanning
-                ? "border-rose-500/40 bg-rose-500/5 text-gray-500 hover:border-rose-500 hover:bg-rose-500/15 hover:shadow-lg hover:text-black hover:shadow-rose-500/20"
+                ? "border-rose-500/40 bg-rose-500/5 text-muted-foreground hover:border-rose-500 hover:bg-rose-500/15 hover:shadow-lg hover:text-foreground hover:shadow-rose-500/20"
                 : "border-border/50 opacity-50"
             )}
           >
@@ -198,7 +198,7 @@ export const ControlPanel = ({
           <Button
             onClick={onReset}
             variant="outline"
-            className="group relative h-24 flex-col text--500 hover:text-black gap-2.5 overflow-hidden border-2 border-amber-500/40 bg-amber-500/5 text-amber-700 transition-all duration-200 hover:border-amber-500 hover:bg-amber-500/15 hover:shadow-lg hover:shadow-amber-500/20"
+            className="group relative h-16 flex-col gap-2.5 overflow-hidden border-2 border-amber-500/40 bg-amber-500/5 text-amber-700 transition-all duration-200 hover:border-amber-500 hover:bg-amber-500/15 hover:text-foreground hover:shadow-lg hover:shadow-amber-500/20 sm:h-24"
           >
             <RotateCcw className="h-6 w-6 transition-transform duration-200 group-hover:rotate-180" />
             <span className="text-xs font-semibold">Reset</span>
@@ -257,7 +257,7 @@ export const ControlPanel = ({
                   onPickStationChange(e.target.value);
                 }}
                 className={cn(
-                  "w-full appearance-none rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
+                  "w-full rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
                   "hover:bg-background/80 hover:shadow-md",
                   "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
                   pickStationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
@@ -285,7 +285,7 @@ export const ControlPanel = ({
                   onDropStationChange(e.target.value);
                 }}
                 className={cn(
-                  "w-full appearance-none rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
+                  "w-full rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
                   "hover:bg-background/80 hover:shadow-md",
                   "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
                   dropStationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
@@ -376,7 +376,7 @@ export const ControlPanel = ({
           "group relative h-14 w-full gap-3 overflow-hidden text-base font-bold shadow-lg transition-all duration-300",
           "disabled:opacity-50 disabled:shadow-none",
           actionStatus === "idle" && "bg-slate-900 text-white hover:bg-slate-800 hover:shadow-xl hover:shadow-slate-900/30",
-          actionStatus === "sending" && "bg-amber-500 text-black hover:bg-amber-600 shadow-amber-500/30",
+          actionStatus === "sending" && "bg-amber-500 text-foreground hover:bg-amber-600 shadow-amber-500/30",
           actionStatus === "sent" && "bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/30",
           actionStatus === "error" && "bg-rose-600 text-white hover:bg-rose-700 shadow-rose-600/30"
         )}
@@ -410,7 +410,7 @@ export const ControlPanel = ({
             </span>
           </summary>
           <div className="border-t border-border/60 p-3">
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               <div className="text-muted-foreground">Task</div>
               <div className="font-mono">{lastFmsResponse.task_id}</div>
               <div className="text-muted-foreground">Station</div>
@@ -429,7 +429,7 @@ export const ControlPanel = ({
       )}
 
       {/* System Status - Refined */}
-      <div className="mt-auto flex items-center justify-between rounded-xl border border-border/50 bg-secondary/30 p-4 backdrop-blur-sm">
+      <div className="mt-auto flex flex-col gap-3 rounded-xl border border-border/50 bg-secondary/30 p-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-muted-foreground" />
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

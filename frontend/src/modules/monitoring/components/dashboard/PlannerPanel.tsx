@@ -40,7 +40,7 @@ export function PlannerPanel({ planner }: Props) {
             <span className="data-label">Time Progress</span>
             <span className={`text-[10px] font-mono font-medium ${timeDiffColor}`}>{timeDiffLabel}</span>
           </div>
-          <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
+          <div className="h-1.5 overflow-hidden rounded-full bg-secondary/70 ring-1 ring-border/70">
             <div
               className="h-full bg-primary rounded-full transition-all"
               style={{ width: `${Math.min(100, (planner.actualTime / planner.estimatedTime) * 100)}%` }}

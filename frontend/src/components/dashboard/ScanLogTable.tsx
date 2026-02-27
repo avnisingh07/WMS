@@ -50,6 +50,7 @@ export const ScanLogTable = ({ scans }: ScanLogTableProps) => {
       </div>
 
       <div className="rounded-lg border border-border bg-card">
+        <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -106,7 +107,7 @@ export const ScanLogTable = ({ scans }: ScanLogTableProps) => {
                     </Badge>
 
                   </TableCell>
-                  <TableCell className="max-w-xs truncate font-mono text-sm">
+                  <TableCell className="max-w-[180px] truncate font-mono text-sm sm:max-w-xs">
                     {scan.data}
                   </TableCell>
                 </TableRow>
@@ -114,6 +115,7 @@ export const ScanLogTable = ({ scans }: ScanLogTableProps) => {
             )}
           </TableBody>
         </Table>
+        </div>
       </div>
     </div>
   );
