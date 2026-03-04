@@ -4,10 +4,18 @@ interface FMSResponseInput {
   task_id: string;
   station: string;
   robotName: string;
-  robotId: string;
   status: string;
   message?: string;
 }
+
+const parseStationPair = (station: string) => {
+  const [pick, drop] = station.split("->").map((s) => s.trim());
+  if (pick && drop) {
+    return { pickStation: pick, dropStation: drop };
+  }
+  const fallback = station?.trim() || "UNKNOWN";
+  return { pickStation: fallback, dropStation: fallback };
+};
 
 export const createProductionTaskRecord = async (payload: {
   task_id: string;
@@ -16,35 +24,18 @@ export const createProductionTaskRecord = async (payload: {
   dropStationId: string;
   priority: number;
 }) => {
-  const stationLabel = `${payload.pickStationId} -> ${payload.dropStationId}`;
-
   const result = await wmsDbPool.query(
     `
-      INSERT INTO wms_tasks
-        (
-          task_id,
-          mode,
-          action,
-          station_name,
-          station,
-          pick_station,
-          drop_station,
-          priority,
-          robot_name,
-          robot_id,
-          status
-        )
-      VALUES ($1, 'production', $2, $3, $4, $5, $6, $7, 'UNKNOWN', 'UNKNOWN', 'CREATED')
+      INSERT INTO wms_production_tasks
+        (task_id, pick_station, drop_station, robot_name, status, message)
+      VALUES ($1, $2, $3, 'UNKNOWN', 'CREATED', $4)
       RETURNING *;
     `,
     [
       payload.task_id,
-      payload.action,
-      stationLabel,
-      stationLabel,
       payload.pickStationId,
       payload.dropStationId,
-      payload.priority,
+      `Action=${payload.action}; Priority=${payload.priority}`,
     ]
   );
 
@@ -54,9 +45,9 @@ export const createProductionTaskRecord = async (payload: {
 export const updateProductionTaskStatus = async (task_id: string, status: string) => {
   const result = await wmsDbPool.query(
     `
-      UPDATE wms_tasks
-      SET status = $2, updated_at = NOW()
-      WHERE task_id = $1 AND mode = 'production'
+      UPDATE wms_production_tasks
+      SET status = $2
+      WHERE task_id = $1
       RETURNING *;
     `,
     [task_id, status]
@@ -66,18 +57,20 @@ export const updateProductionTaskStatus = async (task_id: string, status: string
 };
 
 export const saveProductionResponse = async (payload: FMSResponseInput) => {
+  const { pickStation, dropStation } = parseStationPair(payload.station);
+
   const result = await wmsDbPool.query(
     `
-      INSERT INTO wms_tasks
-        (task_id, mode, station, robot_name, robot_id, status, message)
-      VALUES ($1, 'production', $2, $3, $4, $5, $6)
+      INSERT INTO wms_production_tasks
+        (task_id, pick_station, drop_station, robot_name, status, message)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING *;
     `,
     [
       payload.task_id,
-      payload.station,
+      pickStation,
+      dropStation,
       payload.robotName,
-      payload.robotId,
       payload.status,
       payload.message ?? null,
     ]
@@ -95,23 +88,19 @@ export const fetchProductionInventory = async (page: number, limit: number) => {
         SELECT
           id,
           task_id,
-          COALESCE(station, pick_station || ' -> ' || drop_station) AS station,
           pick_station,
           drop_station,
           robot_name AS "robotName",
-          robot_id AS "robotId",
           status,
           message,
-          created_at,
-          updated_at
-        FROM wms_tasks
-        WHERE mode = 'production'
+          created_at
+        FROM wms_production_tasks
         ORDER BY created_at DESC
         LIMIT $1 OFFSET $2;
       `,
       [limit, offset]
     ),
-    wmsDbPool.query(`SELECT COUNT(*)::int AS total FROM wms_tasks WHERE mode = 'production';`),
+    wmsDbPool.query(`SELECT COUNT(*)::int AS total FROM wms_production_tasks;`),
   ]);
 
   return { rows: dataRes.rows, total: countRes.rows[0]?.total ?? 0 };
@@ -122,8 +111,7 @@ export const fetchProductionMonitoring = async () => {
     wmsDbPool.query(
       `
         SELECT status, COUNT(*)::int AS count
-        FROM wms_tasks
-        WHERE mode = 'production'
+        FROM wms_production_tasks
         GROUP BY status
         ORDER BY status;
       `
@@ -131,8 +119,7 @@ export const fetchProductionMonitoring = async () => {
     wmsDbPool.query(
       `
         SELECT task_id, status, pick_station, drop_station, created_at
-        FROM wms_tasks
-        WHERE mode = 'production'
+        FROM wms_production_tasks
         ORDER BY created_at DESC
         LIMIT 20;
       `

@@ -12,7 +12,6 @@ interface FMSResponseInput {
   task_id: string;
   station: string;
   robotName: string;
-  robotId: string;
   status: string;
   message?: string;
 }
@@ -30,6 +29,36 @@ const tryParseJson = (text: string): unknown => {
   } catch {
     return text;
   }
+};
+
+const firstNonEmpty = (...values: unknown[]): string | undefined => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
+};
+
+const normalizeDispatchResponse = (raw: unknown): unknown => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return raw;
+  }
+
+  const root = raw as Record<string, any>;
+  const nested = root.data && typeof root.data === "object" ? (root.data as Record<string, any>) : {};
+
+  return {
+    ...root,
+    robotName:
+      firstNonEmpty(root.robotName, root.robot_name, root.robot, nested.robotName, nested.robot_name, nested.robot) ||
+      null,
+    robotId: firstNonEmpty(root.robotId, root.robot_id, nested.robotId, nested.robot_id) || null,
+    status:
+      firstNonEmpty(root.status, root.task_status, root.state, nested.status, nested.task_status, nested.state) ||
+      null,
+    message: firstNonEmpty(root.message, root.detail, nested.message, nested.detail) || root.message || null,
+  };
 };
 
 /* ============================================================
@@ -104,7 +133,7 @@ export const executeProductionTaskViaFms = async (payload: {
     throw err;
   }
 
-  return { statusCode: response.status, body: responseBody };
+  return { statusCode: response.status, body: normalizeDispatchResponse(responseBody) };
 };
 
 /* ============================================================
@@ -155,7 +184,6 @@ export const validateAndSaveProductionResponse = async (
     "task_id",
     "station",
     "robotName",
-    "robotId",
     "status",
   ];
 

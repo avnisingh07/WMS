@@ -32,6 +32,33 @@ const generateId = () => {
   return uuidv4();
 };
 
+const firstNonEmpty = (...values: unknown[]): string | undefined => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
+};
+
+const normalizeFmsResponse = (raw: any) => {
+  const nested = raw && typeof raw === "object" && raw.data && typeof raw.data === "object" ? raw.data : {};
+
+  return {
+    robotName:
+      firstNonEmpty(raw?.robotName, raw?.robot_name, raw?.robot, nested?.robotName, nested?.robot_name, nested?.robot) ||
+      "UNKNOWN",
+    robotId:
+      firstNonEmpty(raw?.robotId, raw?.robot_id, nested?.robotId, nested?.robot_id) ||
+      "UNKNOWN",
+    status:
+      firstNonEmpty(raw?.status, raw?.task_status, raw?.state, nested?.status, nested?.task_status, nested?.state) ||
+      "PENDING",
+    message:
+      firstNonEmpty(raw?.message, raw?.detail, nested?.message, nested?.detail) || "",
+  };
+};
+
 const ProductionOperationsPage = () => {
   const navigate = useNavigate();
   const [isScanning, setIsScanning] = useState(false);
@@ -113,14 +140,15 @@ const ProductionOperationsPage = () => {
         target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
         priority: 1,
       });
+      const normalized = normalizeFmsResponse(fmsResponse);
 
       const responsePayload: FMSResponsePayload = {
         task_id: taskId,
         station: stationLabel,
-        robotName: fmsResponse?.robotName || "UNKNOWN",
-        robotId: fmsResponse?.robotId || "UNKNOWN",
-        status: fmsResponse?.status || "PENDING",
-        message: fmsResponse?.message || "",
+        robotName: normalized.robotName,
+        robotId: normalized.robotId,
+        status: normalized.status,
+        message: normalized.message,
       };
 
       await saveProductionTaskResponse(responsePayload).catch(() => undefined);

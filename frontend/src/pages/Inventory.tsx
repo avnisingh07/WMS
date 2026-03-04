@@ -6,9 +6,10 @@ import { fetchProductionInventory } from "../modules/production/api/production.a
 type InventoryRow = {
     id: number;
     task_id: string;
-    station: string;
+    station?: string;
+    pick_station?: string;
+    drop_station?: string;
     robotName: string;
-    robotId: string;
     status: string;
     message?: string;
     created_at: string;
@@ -51,6 +52,8 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     const [visibleColumns, setVisibleColumns] = useState({
         task_id: true,
         station: true,
+        pick_station: true,
+        drop_station: true,
         robotName: true,
         status: true,
         message: true,
@@ -69,6 +72,40 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     const pageSize = operationMode === "production" ? productionPageSize : testPageSize;
     const total = operationMode === "production" ? productionTotal : testTotal;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const productionColumnNames = [
+        "id",
+        "task_id",
+        "pick_station",
+        "drop_station",
+        "robot_name",
+        "status",
+        "message",
+        "created_at",
+    ];
+    const getStationLabel = (row: InventoryRow) =>
+        operationMode === "production"
+            ? `${row.pick_station ?? "UNKNOWN"} -> ${row.drop_station ?? "UNKNOWN"}`
+            : (row.station ?? "UNKNOWN");
+    const visibleColumnCount =
+        (operationMode === "production"
+            ? [
+                  visibleColumns.task_id,
+                  visibleColumns.pick_station,
+                  visibleColumns.drop_station,
+                  visibleColumns.robotName,
+                  visibleColumns.status,
+                  visibleColumns.message,
+                  visibleColumns.created_at,
+              ]
+            : [
+                  visibleColumns.task_id,
+                  visibleColumns.station,
+                  visibleColumns.robotName,
+                  visibleColumns.status,
+                  visibleColumns.message,
+                  visibleColumns.created_at,
+              ]
+        ).filter(Boolean).length;
 
     // Debounced search
     useEffect(() => {
@@ -155,9 +192,9 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     }, [rows]);
 
     const uniqueStations = useMemo(() => {
-        const stations = new Set(rows.map(r => r.station));
+        const stations = new Set(rows.map((r) => getStationLabel(r)));
         return Array.from(stations).sort();
-    }, [rows]);
+    }, [rows, operationMode]);
 
     // Filtered and sorted rows
     const processedRows = useMemo(() => {
@@ -168,9 +205,8 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
             const s = search.toLowerCase();
             filtered = filtered.filter((r) =>
                 r.task_id.toLowerCase().includes(s) ||
-                r.station.toLowerCase().includes(s) ||
+                getStationLabel(r).toLowerCase().includes(s) ||
                 r.robotName.toLowerCase().includes(s) ||
-                r.robotId.toLowerCase().includes(s) ||
                 (r.message && r.message.toLowerCase().includes(s))
             );
         }
@@ -224,10 +260,12 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
             total: total,  // Total records in database, not just current page
             filtered: processedRows.length,
             statusCounts,
-            uniqueRobots: new Set(rows.map(r => r.robotId)).size,
-            uniqueStations: new Set(rows.map(r => r.station)).size,
+            uniqueRobots: new Set(rows.map(r => r.robotName)).size,
+            uniqueStations: new Set(rows.map(r => getStationLabel(r))).size,
+            uniquePickStations: new Set(rows.map(r => r.pick_station ?? "UNKNOWN")).size,
+            uniqueDropStations: new Set(rows.map(r => r.drop_station ?? "UNKNOWN")).size,
         };
-    }, [rows, processedRows, total]);
+    }, [rows, processedRows, total, operationMode]);
 
     // Sorting handler
     const handleSort = (field: SortField) => {
@@ -276,11 +314,16 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
             : processedRows;
 
         const csv = [
-            ["task_id", "station", "robotName", "robotId", "status", "message", "created_at"].join(","),
+            (operationMode === "production"
+                ? ["task_id", "pick_station", "drop_station", "robotName", "status", "message", "created_at"]
+                : ["task_id", "station", "robotName", "status", "message", "created_at"]).join(","),
             ...selectedData.map((r) =>
-                [r.task_id, r.station, r.robotName, r.robotId, r.status, (r.message ?? "").replace(/\n/g, " "), r.created_at]
-                    .map((c) => `"${String(c).replace(/"/g, '""')}"`)
-                    .join(",")
+                (operationMode === "production"
+                    ? [r.task_id, r.pick_station ?? "", r.drop_station ?? "", r.robotName, r.status, (r.message ?? "").replace(/\n/g, " "), r.created_at]
+                    : [r.task_id, r.station ?? "", r.robotName, r.status, (r.message ?? "").replace(/\n/g, " "), r.created_at]
+                )
+                  .map((c) => `"${String(c).replace(/"/g, '""')}"`)
+                  .join(",")
             ),
         ].join("\n");
 
@@ -374,15 +417,27 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                             <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Task ID</span>
                             <div className="mt-1 font-mono font-semibold text-foreground">{highlightText(r.task_id)}</div>
                         </div>
-                        <div className="border-b border-border pb-2">
-                            <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Station</span>
-                            <div className="mt-1 font-medium text-foreground">{highlightText(r.station)}</div>
-                        </div>
+                        {operationMode === "production" ? (
+                            <>
+                                <div className="border-b border-border pb-2">
+                                    <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Pick Station</span>
+                                    <div className="mt-1 font-medium text-foreground">{highlightText(r.pick_station ?? "UNKNOWN")}</div>
+                                </div>
+                                <div className="border-b border-border pb-2">
+                                    <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Drop Station</span>
+                                    <div className="mt-1 font-medium text-foreground">{highlightText(r.drop_station ?? "UNKNOWN")}</div>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="border-b border-border pb-2">
+                                <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Station</span>
+                                <div className="mt-1 font-medium text-foreground">{highlightText(r.station ?? "UNKNOWN")}</div>
+                            </div>
+                        )}
                         <div className="border-b border-border pb-2">
                             <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">Robot</span>
                             <div className="mt-1">
                                 <div className="font-medium text-foreground">{highlightText(r.robotName)}</div>
-                                <div className="text-xs text-muted-foreground font-mono mt-1">{r.robotId}</div>
                             </div>
                         </div>
                         {r.message && (
@@ -430,11 +485,21 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                     </div>
                                     <div className="flex-1">
                                         <div className="font-semibold text-foreground">{r.task_id}</div>
-                                        <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
-                                            <span className="font-medium">{r.station}</span>
-                                            <span className="text-muted-foreground/80">•</span>
-                                            <span>{r.robotName}</span>
-                                        </div>
+                                        {operationMode === "production" ? (
+                                            <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
+                                                <span className="font-medium">Pick: {r.pick_station ?? "UNKNOWN"}</span>
+                                                <span className="text-muted-foreground/80">•</span>
+                                                <span className="font-medium">Drop: {r.drop_station ?? "UNKNOWN"}</span>
+                                                <span className="text-muted-foreground/80">•</span>
+                                                <span>{r.robotName}</span>
+                                            </div>
+                                        ) : (
+                                            <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
+                                                <span className="font-medium">{r.station ?? "UNKNOWN"}</span>
+                                                <span className="text-muted-foreground/80">•</span>
+                                                <span>{r.robotName}</span>
+                                            </div>
+                                        )}
                                     </div>
                                     <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${getStatusStyle(r.status)}`}>
                                         {r.status}
@@ -542,9 +607,23 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                         <div className="text-xs text-muted-foreground/80 mt-1">Active robots</div>
                     </div>
                     <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-                        <div className="text-xs text-green-600 uppercase font-semibold tracking-wide">Stations</div>
-                        <div className="text-3xl font-bold mt-1 text-green-700">{stats.uniqueStations}</div>
-                        <div className="text-xs text-muted-foreground/80 mt-1">Work stations</div>
+                        {operationMode === "production" ? (
+                            <>
+                                <div className="text-xs text-green-600 uppercase font-semibold tracking-wide">Pick / Drop</div>
+                                <div className="mt-1 flex items-end gap-2">
+                                    <div className="text-3xl font-bold text-green-700">{stats.uniquePickStations}</div>
+                                    <div className="pb-1 text-lg text-muted-foreground">/</div>
+                                    <div className="text-3xl font-bold text-green-700">{stats.uniqueDropStations}</div>
+                                </div>
+                                <div className="text-xs text-muted-foreground/80 mt-1">Unique stations</div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="text-xs text-green-600 uppercase font-semibold tracking-wide">Stations</div>
+                                <div className="text-3xl font-bold mt-1 text-green-700">{stats.uniqueStations}</div>
+                                <div className="text-xs text-muted-foreground/80 mt-1">Work stations</div>
+                            </>
+                        )}
                     </div>
                     <div className="bg-card border-2 border-border p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow">
                         <div className="text-xs text-muted-foreground uppercase font-semibold tracking-wide">Selected</div>
@@ -572,7 +651,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                             <input
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
-                                placeholder="Search task, station, robot, message..."
+                                placeholder={operationMode === "production" ? "Search task, pick/drop, robot, message..." : "Search task, station, robot, message..."}
                                 className="w-full border border-border rounded-lg px-4 py-2 pr-10 text-sm transition-all focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                             {searchInput && (
@@ -688,7 +767,10 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                         <details className="text-sm">
                             <summary className="cursor-pointer text-muted-foreground hover:text-foreground font-medium">Column Visibility</summary>
                             <div className="flex gap-4 mt-3 flex-wrap">
-                                {Object.keys(visibleColumns).map(col => (
+                                {(operationMode === "production"
+                                    ? ["task_id", "pick_station", "drop_station", "robotName", "status", "message", "created_at"]
+                                    : ["task_id", "station", "robotName", "status", "message", "created_at"]
+                                ).map(col => (
                                     <label key={col} className="flex items-center gap-2 cursor-pointer">
                                         <input
                                             type="checkbox"
@@ -704,6 +786,22 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                     </div>
                 )}
             </div>
+
+            {operationMode === "production" && rows.length > 0 && (
+                <div className="mb-4 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Column Names</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                        {productionColumnNames.map((col) => (
+                            <span
+                                key={col}
+                                className="rounded border border-border bg-muted/40 px-2 py-1 font-mono text-xs text-foreground/90"
+                            >
+                                {col}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             {/* Loading State */}
             {loading && <LoadingSkeleton />}
@@ -767,11 +865,31 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                 </div>
                                             </TableHead>
                                         )}
-                                        {visibleColumns.station && (
+                                        {operationMode === "test" && visibleColumns.station && (
                                             <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("station")}>
                                                 <div className="flex items-center gap-2 font-semibold">
                                                     Station
                                                     {sortField === "station" && (
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                    )}
+                                                </div>
+                                            </TableHead>
+                                        )}
+                                        {operationMode === "production" && visibleColumns.pick_station && (
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("pick_station")}>
+                                                <div className="flex items-center gap-2 font-semibold">
+                                                    Pick Station
+                                                    {sortField === "pick_station" && (
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                    )}
+                                                </div>
+                                            </TableHead>
+                                        )}
+                                        {operationMode === "production" && visibleColumns.drop_station && (
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("drop_station")}>
+                                                <div className="flex items-center gap-2 font-semibold">
+                                                    Drop Station
+                                                    {sortField === "drop_station" && (
                                                         <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
                                                 </div>
@@ -835,17 +953,30 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                         {highlightText(r.task_id)}
                                                     </TableCell>
                                                 )}
-                                                {visibleColumns.station && (
+                                                {operationMode === "test" && visibleColumns.station && (
                                                     <TableCell>
                                                         <span className="text-foreground/90 font-medium">
-                                                            {highlightText(r.station)}
+                                                            {highlightText(r.station ?? "UNKNOWN")}
+                                                        </span>
+                                                    </TableCell>
+                                                )}
+                                                {operationMode === "production" && visibleColumns.pick_station && (
+                                                    <TableCell>
+                                                        <span className="text-foreground/90 font-medium">
+                                                            {highlightText(r.pick_station ?? "UNKNOWN")}
+                                                        </span>
+                                                    </TableCell>
+                                                )}
+                                                {operationMode === "production" && visibleColumns.drop_station && (
+                                                    <TableCell>
+                                                        <span className="text-foreground/90 font-medium">
+                                                            {highlightText(r.drop_station ?? "UNKNOWN")}
                                                         </span>
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.robotName && (
                                                     <TableCell>
                                                         <div className="font-medium text-foreground">{highlightText(r.robotName)}</div>
-                                                        <div className="text-xs text-muted-foreground font-mono">{r.robotId}</div>
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.status && (
@@ -871,7 +1002,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                             </TableRow>
                                             {expandedRows.has(r.id) && (
                                                 <tr>
-                                                    <td colSpan={Object.values(visibleColumns).filter(Boolean).length + 2} className="bg-muted/30 p-6 border-t border-b border-border">
+                                                    <td colSpan={visibleColumnCount + 2} className="bg-muted/30 p-6 border-t border-b border-border">
                                                         <div className="space-y-4 text-sm">
                                                             <div className="flex items-center gap-2 text-base font-semibold text-foreground mb-3 border-b border-border pb-2">
                                                                 Detailed Information
@@ -885,13 +1016,25 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                                     <strong className="text-muted-foreground text-xs uppercase tracking-wide">Robot Details</strong>
                                                                     <div className="mt-1 text-foreground">
                                                                         <div className="font-medium">{r.robotName}</div>
-                                                                        <div className="text-xs text-muted-foreground font-mono mt-1">ID: {r.robotId}</div>
                                                                     </div>
                                                                 </div>
-                                                                <div className="bg-card p-3 rounded border border-border">
-                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Station</strong>
-                                                                    <div className="mt-1 text-foreground font-medium">{r.station}</div>
-                                                                </div>
+                                                                {operationMode === "production" ? (
+                                                                    <>
+                                                                        <div className="bg-card p-3 rounded border border-border">
+                                                                            <strong className="text-muted-foreground text-xs uppercase tracking-wide">Pick Station</strong>
+                                                                            <div className="mt-1 text-foreground font-medium">{r.pick_station ?? "UNKNOWN"}</div>
+                                                                        </div>
+                                                                        <div className="bg-card p-3 rounded border border-border">
+                                                                            <strong className="text-muted-foreground text-xs uppercase tracking-wide">Drop Station</strong>
+                                                                            <div className="mt-1 text-foreground font-medium">{r.drop_station ?? "UNKNOWN"}</div>
+                                                                        </div>
+                                                                    </>
+                                                                ) : (
+                                                                    <div className="bg-card p-3 rounded border border-border">
+                                                                        <strong className="text-muted-foreground text-xs uppercase tracking-wide">Station</strong>
+                                                                        <div className="mt-1 text-foreground font-medium">{r.station ?? "UNKNOWN"}</div>
+                                                                    </div>
+                                                                )}
                                                                 <div className="bg-card p-3 rounded border border-border">
                                                                     <strong className="text-muted-foreground text-xs uppercase tracking-wide">Status</strong>
                                                                     <div className="mt-1">

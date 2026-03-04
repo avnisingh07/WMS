@@ -12,7 +12,6 @@ interface FMSResponseInput {
   task_id: string;
   station: string;
   robotName: string;
-  robotId: string;
   status: string;
   message?: string;
 }
@@ -126,7 +125,6 @@ export const validateAndSaveTestResponse = async (payload: FMSResponseInput) => 
     "task_id",
     "station",
     "robotName",
-    "robotId",
     "status",
   ];
 
