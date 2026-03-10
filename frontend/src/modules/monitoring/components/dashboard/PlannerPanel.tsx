@@ -22,6 +22,7 @@ export function PlannerPanel({ planner }: Props) {
   const timeDiff = planner.estimatedTime - planner.actualTime;
   const timeDiffLabel = timeDiff >= 0 ? `${timeDiff}s ahead` : `${Math.abs(timeDiff)}s behind`;
   const timeDiffColor = timeDiff >= 0 ? "text-success" : "text-warning";
+  const estimatedSafe = planner.estimatedTime > 0 ? planner.estimatedTime : 1;
 
   return (
     <div className="panel">
@@ -43,7 +44,7 @@ export function PlannerPanel({ planner }: Props) {
           <div className="h-1.5 overflow-hidden rounded-full bg-secondary/70 ring-1 ring-border/70">
             <div
               className="h-full bg-primary rounded-full transition-all"
-              style={{ width: `${Math.min(100, (planner.actualTime / planner.estimatedTime) * 100)}%` }}
+              style={{ width: `${Math.min(100, (planner.actualTime / estimatedSafe) * 100)}%` }}
             />
           </div>
         </div>

@@ -3,9 +3,15 @@ import {
   createProductionTaskRecord,
   fetchProductionInventory,
   fetchProductionMonitoring,
+  saveProductionFmsBackendLog,
+  saveProductionRobotBackendLog,
   saveProductionResponse,
   updateProductionTaskStatus,
 } from "./production.repository";
+import {
+  normalizeFmsBackendLogPayload,
+  normalizeRobotBackendLogPayload,
+} from "../logs/backend-log-normalizer";
 import { PRODUCTION_TASK_LIFECYCLE } from "./production.lifecycle";
 
 interface FMSResponseInput {
@@ -213,6 +219,20 @@ export const validateAndSaveProductionResponse = async (
   });
 
   return saved;
+};
+
+export const validateAndSaveProductionRobotBackendLog = async (
+  payload: unknown
+) => {
+  const normalized = normalizeRobotBackendLogPayload(payload);
+  return saveProductionRobotBackendLog(normalized);
+};
+
+export const validateAndSaveProductionFmsBackendLog = async (
+  payload: unknown
+) => {
+  const normalized = normalizeFmsBackendLogPayload(payload);
+  return saveProductionFmsBackendLog(normalized);
 };
 
 /* ============================================================

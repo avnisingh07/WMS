@@ -6,8 +6,14 @@ import {
   getProductionInventoryPage,
   getProductionMonitoringSnapshot,
   markProductionTaskAccepted,
+  validateAndSaveProductionFmsBackendLog,
+  validateAndSaveProductionRobotBackendLog,
   validateAndSaveProductionResponse,
 } from "./production.service";
+
+const isLogValidationError = (message: string) =>
+  message.includes("Missing required field") ||
+  message.includes("Request body must be a JSON object");
 
 export const createProductionTaskHandler = async (req: Request, res: Response) => {
   try {
@@ -60,6 +66,46 @@ export const saveProductionResponseHandler = async (req: Request, res: Response)
   } catch (err: any) {
     const statusCode = String(err.message || "").startsWith("Missing required fields") ? 400 : 500;
     res.status(statusCode).json({ status: "error", message: err.message });
+  }
+};
+
+export const saveProductionRobotBackendLogHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const data = await validateAndSaveProductionRobotBackendLog(req.body);
+    res.status(201).json({
+      status: "ok",
+      message: "Production robot backend log saved successfully",
+      data,
+    });
+  } catch (err: any) {
+    const message =
+      err?.message ?? "Failed to save production robot backend log";
+    res
+      .status(isLogValidationError(message) ? 400 : 500)
+      .json({ status: "error", message });
+  }
+};
+
+export const saveProductionFmsBackendLogHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const data = await validateAndSaveProductionFmsBackendLog(req.body);
+    res.status(201).json({
+      status: "ok",
+      message: "Production FMS backend log saved successfully",
+      data,
+    });
+  } catch (err: any) {
+    const message =
+      err?.message ?? "Failed to save production FMS backend log";
+    res
+      .status(isLogValidationError(message) ? 400 : 500)
+      .json({ status: "error", message });
   }
 };
 

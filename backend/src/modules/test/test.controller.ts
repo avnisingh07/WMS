@@ -6,8 +6,14 @@ import {
   getTestInventoryPage,
   getTestMonitoringSnapshot,
   markTestTaskAccepted,
+  validateAndSaveTestFmsBackendLog,
+  validateAndSaveTestRobotBackendLog,
   validateAndSaveTestResponse,
 } from "./test.service";
+
+const isLogValidationError = (message: string) =>
+  message.includes("Missing required field") ||
+  message.includes("Request body must be a JSON object");
 
 export const createTestTaskHandler = async (req: Request, res: Response) => {
   try {
@@ -58,6 +64,44 @@ export const saveTestResponseHandler = async (req: Request, res: Response) => {
   } catch (err: any) {
     const statusCode = String(err.message || "").startsWith("Missing required fields") ? 400 : 500;
     res.status(statusCode).json({ status: "error", message: err.message });
+  }
+};
+
+export const saveTestRobotBackendLogHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const data = await validateAndSaveTestRobotBackendLog(req.body);
+    res.status(201).json({
+      status: "ok",
+      message: "Test robot backend log saved successfully",
+      data,
+    });
+  } catch (err: any) {
+    const message = err?.message ?? "Failed to save test robot backend log";
+    res
+      .status(isLogValidationError(message) ? 400 : 500)
+      .json({ status: "error", message });
+  }
+};
+
+export const saveTestFmsBackendLogHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const data = await validateAndSaveTestFmsBackendLog(req.body);
+    res.status(201).json({
+      status: "ok",
+      message: "Test FMS backend log saved successfully",
+      data,
+    });
+  } catch (err: any) {
+    const message = err?.message ?? "Failed to save test FMS backend log";
+    res
+      .status(isLogValidationError(message) ? 400 : 500)
+      .json({ status: "error", message });
   }
 };
 

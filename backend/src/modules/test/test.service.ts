@@ -3,9 +3,15 @@ import {
   createTestTaskRecord,
   fetchTestInventory,
   fetchTestMonitoring,
+  saveTestFmsBackendLog,
+  saveTestRobotBackendLog,
   saveTestResponse,
   updateTestTaskStatus,
 } from "./test.repository";
+import {
+  normalizeFmsBackendLogPayload,
+  normalizeRobotBackendLogPayload,
+} from "../logs/backend-log-normalizer";
 import { TEST_TASK_LIFECYCLE } from "./test.lifecycle";
 
 interface FMSResponseInput {
@@ -134,6 +140,16 @@ export const validateAndSaveTestResponse = async (payload: FMSResponseInput) => 
   }
 
   return saveTestResponse(payload);
+};
+
+export const validateAndSaveTestRobotBackendLog = async (payload: unknown) => {
+  const normalized = normalizeRobotBackendLogPayload(payload);
+  return saveTestRobotBackendLog(normalized);
+};
+
+export const validateAndSaveTestFmsBackendLog = async (payload: unknown) => {
+  const normalized = normalizeFmsBackendLogPayload(payload);
+  return saveTestFmsBackendLog(normalized);
 };
 
 export const getTestInventoryPage = (page: number, limit: number) => {
