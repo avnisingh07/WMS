@@ -67,6 +67,20 @@ export const ControlPanel = ({
   const stationId = selectedStation ?? "";
   const pickStationId = selectedPickStation ?? "";
   const dropStationId = selectedDropStation ?? "";
+  const stations = [
+    "station-ws-pick3",
+    "station-pick-store-3",
+    "ST01",
+    "ST02",
+    "ST03",
+    "ST04",
+    "ST05",
+    "ST06",
+    "ST07",
+    "ST08",
+    "ST09",
+    "ST10", 
+  ];
   const requiresStationSelection =
     operationMode === "production" ? !pickStationId || !dropStationId : !stationId;
 
@@ -266,14 +280,12 @@ export const ControlPanel = ({
                 <option value="" disabled>
                   Select pick station...
                 </option>
-                {Array.from({ length: 10 }, (_, i) => {
-                  const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
-                  return (
-                    <option key={`pick-${optionStationId}`} value={optionStationId}>
-                      {optionStationId}
-                    </option>
-                  );
-                })}
+
+                {stations.map((station) => (
+                  <option key={`pick-${station}`} value={station}>
+                    {station}
+                  </option>
+                ))}
               </select>
               <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             </div>
@@ -294,14 +306,12 @@ export const ControlPanel = ({
                 <option value="" disabled>
                   Select drop station...
                 </option>
-                {Array.from({ length: 10 }, (_, i) => {
-                  const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
-                  return (
-                    <option key={`drop-${optionStationId}`} value={optionStationId}>
-                      {optionStationId}
-                    </option>
-                  );
-                })}
+
+                {stations.map((station) => (
+                  <option key={`drop-${station}`} value={station}>
+                    {station}
+                  </option>
+                ))}
               </select>
               <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             </div>
