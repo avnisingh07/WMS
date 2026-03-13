@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { QrCode, Fingerprint, Activity, Clock } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
-import { useNavigate } from "react-router-dom";
 
 import {
   checkProductionFMSHealth,
@@ -60,7 +59,6 @@ const normalizeFmsResponse = (raw: any) => {
 };
 
 const ProductionOperationsPage = () => {
-  const navigate = useNavigate();
   const [isScanning, setIsScanning] = useState(false);
   const [scans, setScans] = useState<ScanEntry[]>([]);
   const [sessionStart, setSessionStart] = useState<Date | null>(null);
@@ -195,8 +193,6 @@ const ProductionOperationsPage = () => {
             isScanning={isScanning}
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
-            operationMode="production"
-            selectedStation={null}
             selectedPickStation={selectedPickStation}
             selectedDropStation={selectedDropStation}
             lastFmsResponse={lastFmsResponse}
@@ -204,11 +200,8 @@ const ProductionOperationsPage = () => {
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
-            onOperationModeChange={(mode) => navigate(mode === "test" ? "/test" : "/production")}
-            onStationChange={() => undefined}
             onPickStationChange={setSelectedPickStation}
             onDropStationChange={setSelectedDropStation}
-            showModeSwitch={false}
           />
         </div>
 

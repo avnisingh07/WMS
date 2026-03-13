@@ -15,14 +15,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type ActionStatus = "idle" | "sending" | "sent" | "error";
-export type OperationMode = "test" | "production";
 
 interface ControlPanelProps {
   isScanning: boolean;
   fmsStatus: "online" | "offline";
   actionStatus: ActionStatus;
-  operationMode: OperationMode;
-  selectedStation: string | null;
   selectedPickStation: string | null;
   selectedDropStation: string | null;
   lastFmsResponse: {
@@ -38,19 +35,14 @@ interface ControlPanelProps {
   onStop: () => void;
   onReset: () => void;
   onSendAction: () => void;
-  onOperationModeChange: (mode: OperationMode) => void;
-  onStationChange: (stationId: string) => void;
   onPickStationChange: (stationId: string) => void;
   onDropStationChange: (stationId: string) => void;
-  showModeSwitch?: boolean;
 }
 
 export const ControlPanel = ({
   isScanning,
   fmsStatus,
   actionStatus,
-  operationMode,
-  selectedStation,
   selectedPickStation,
   selectedDropStation,
   lastFmsResponse,
@@ -58,21 +50,15 @@ export const ControlPanel = ({
   onStop,
   onReset,
   onSendAction,
-  onOperationModeChange,
-  onStationChange,
   onPickStationChange,
   onDropStationChange,
-  showModeSwitch = true,
 }: ControlPanelProps) => {
-  const stationId = selectedStation ?? "";
   const pickStationId = selectedPickStation ?? "";
   const dropStationId = selectedDropStation ?? "";
-  const requiresStationSelection =
-    operationMode === "production" ? !pickStationId || !dropStationId : !stationId;
+  const requiresStationSelection = !pickStationId || !dropStationId;
 
   return (
     <div className="flex h-full flex-col gap-4 rounded-xl border border-border/50 bg-gradient-to-br from-card to-card/80 p-6 shadow-xl backdrop-blur-sm">
-      {/* Header with glassmorphism effect */}
       <div className="flex items-center justify-between border-b border-border/40 pb-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
@@ -85,7 +71,6 @@ export const ControlPanel = ({
         </div>
       </div>
 
-      {/* FMS Status Card - Enhanced */}
       <div
         className={cn(
           "group relative overflow-hidden rounded-xl border-2 p-4 transition-all duration-300",
@@ -135,7 +120,6 @@ export const ControlPanel = ({
           </div>
         </div>
 
-        {/* Subtle gradient overlay */}
         <div
           className={cn(
             "absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100",
@@ -146,7 +130,6 @@ export const ControlPanel = ({
         />
       </div>
 
-      {/* Scanner Controls - Improved layout */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Activity className="h-3.5 w-3.5 text-muted-foreground" />
@@ -206,145 +189,33 @@ export const ControlPanel = ({
         </div>
       </div>
 
-      {showModeSwitch && (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Mode
-          </p>
-          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOperationModeChange("test")}
-              className={cn(
-                "h-9 text-xs font-semibold uppercase tracking-wide",
-                operationMode === "test"
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Test
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOperationModeChange("production")}
-              className={cn(
-                "h-9 text-xs font-semibold uppercase tracking-wide",
-                operationMode === "production"
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Production
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {operationMode === "production" ? (
-        <div className="space-y-3">
-          <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <MapPin className="h-4 w-4" />
-            Production Stations
-          </label>
-          <div className="space-y-2.5">
-            <div className="relative">
-              <select
-                value={pickStationId}
-                onChange={(e) => {
-                  e.preventDefault();
-                  onPickStationChange(e.target.value);
-                }}
-                className={cn(
-                  "w-full rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
-                  "hover:bg-background/80 hover:shadow-md",
-                  "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
-                  pickStationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
-                )}
-              >
-                <option value="" disabled>
-                  Select pick station...
-                </option>
-                {Array.from({ length: 10 }, (_, i) => {
-                  const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
-                  return (
-                    <option key={`pick-${optionStationId}`} value={optionStationId}>
-                      {optionStationId}
-                    </option>
-                  );
-                })}
-              </select>
-              <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            </div>
-            <div className="relative">
-              <select
-                value={dropStationId}
-                onChange={(e) => {
-                  e.preventDefault();
-                  onDropStationChange(e.target.value);
-                }}
-                className={cn(
-                  "w-full rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
-                  "hover:bg-background/80 hover:shadow-md",
-                  "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
-                  dropStationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
-                )}
-              >
-                <option value="" disabled>
-                  Select drop station...
-                </option>
-                {Array.from({ length: 10 }, (_, i) => {
-                  const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
-                  return (
-                    <option key={`drop-${optionStationId}`} value={optionStationId}>
-                      {optionStationId}
-                    </option>
-                  );
-                })}
-              </select>
-              <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            </div>
-          </div>
-
-          {(pickStationId || dropStationId) && (
-            <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary shadow-sm animate-in fade-in slide-in-from-top-1 duration-200">
-              <CheckCircle2 className="h-4 w-4" />
-              <span>
-                Pick: <span className="font-bold">{pickStationId || "-"}</span> | Drop:{" "}
-                <span className="font-bold">{dropStationId || "-"}</span>
-              </span>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <MapPin className="h-4 w-4" />
-            Target Station
-          </label>
-
+      <div className="space-y-3">
+        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <MapPin className="h-4 w-4" />
+          Production Stations
+        </label>
+        <div className="space-y-2.5">
           <div className="relative">
             <select
-              value={stationId}
+              value={pickStationId}
               onChange={(e) => {
                 e.preventDefault();
-                onStationChange(e.target.value);
+                onPickStationChange(e.target.value);
               }}
               className={cn(
-                "w-full appearance-none rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
+                "w-full rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
                 "hover:bg-background/80 hover:shadow-md",
                 "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
-                stationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
+                pickStationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
               )}
             >
               <option value="" disabled>
-                Select a station...
+                Select pick station...
               </option>
               {Array.from({ length: 10 }, (_, i) => {
                 const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
                 return (
-                  <option key={optionStationId} value={optionStationId}>
+                  <option key={`pick-${optionStationId}`} value={optionStationId}>
                     {optionStationId}
                   </option>
                 );
@@ -352,19 +223,47 @@ export const ControlPanel = ({
             </select>
             <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           </div>
-
-          {stationId && (
-            <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary shadow-sm animate-in fade-in slide-in-from-top-1 duration-200">
-              <CheckCircle2 className="h-4 w-4" />
-              <span>
-                Target: <span className="font-bold">{stationId}</span>
-              </span>
-            </div>
-          )}
+          <div className="relative">
+            <select
+              value={dropStationId}
+              onChange={(e) => {
+                e.preventDefault();
+                onDropStationChange(e.target.value);
+              }}
+              className={cn(
+                "w-full rounded-xl border-2 bg-background/50 px-4 py-3.5 pr-10 text-sm font-medium shadow-sm backdrop-blur-sm transition-all",
+                "hover:bg-background/80 hover:shadow-md",
+                "focus:border-primary focus:bg-background focus:outline-none focus:ring-4 focus:ring-primary/20",
+                dropStationId ? "border-primary/50 text-foreground" : "border-border text-muted-foreground"
+              )}
+            >
+              <option value="" disabled>
+                Select drop station...
+              </option>
+              {Array.from({ length: 10 }, (_, i) => {
+                const optionStationId = `ST${String(i + 1).padStart(2, "0")}`;
+                return (
+                  <option key={`drop-${optionStationId}`} value={optionStationId}>
+                    {optionStationId}
+                  </option>
+                );
+              })}
+            </select>
+            <MapPin className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          </div>
         </div>
-      )}
 
-      {/* Send Action Button - Premium design */}
+        {(pickStationId || dropStationId) && (
+          <div className="animate-in fade-in slide-in-from-top-1 duration-200 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary shadow-sm">
+            <CheckCircle2 className="h-4 w-4" />
+            <span>
+              Pick: <span className="font-bold">{pickStationId || "-"}</span> | Drop:{" "}
+              <span className="font-bold">{dropStationId || "-"}</span>
+            </span>
+          </div>
+        )}
+      </div>
+
       <Button
         onClick={onSendAction}
         disabled={
@@ -380,7 +279,7 @@ export const ControlPanel = ({
           actionStatus === "sent" && "bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/30",
           actionStatus === "error" && "bg-rose-600 text-white hover:bg-rose-700 shadow-rose-600/30"
         )}
-      >
+        >
         <div className="relative z-10 flex items-center gap-3">
           {actionStatus === "sending" && (
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -397,7 +296,6 @@ export const ControlPanel = ({
           </span>
         </div>
 
-        {/* Animated gradient overlay */}
         <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
       </Button>
 
@@ -428,7 +326,6 @@ export const ControlPanel = ({
         </details>
       )}
 
-      {/* System Status - Refined */}
       <div className="mt-auto flex flex-col gap-3 rounded-xl border border-border/50 bg-secondary/30 p-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-muted-foreground" />

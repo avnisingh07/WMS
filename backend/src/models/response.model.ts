@@ -3,18 +3,6 @@ import { wmsDbPool } from "../shared/infrastructure/db";
 export const initWMSTable = async () => {
   try {
     await wmsDbPool.query(`
-      CREATE TABLE IF NOT EXISTS wms_tasks (
-        id SERIAL PRIMARY KEY,
-        task_id VARCHAR(255) NOT NULL,
-        station VARCHAR(255) NOT NULL,
-        robot_name VARCHAR(255) NOT NULL DEFAULT 'UNKNOWN',
-        status VARCHAR(100) NOT NULL,
-        message TEXT,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
-    `);
-
-    await wmsDbPool.query(`
       CREATE TABLE IF NOT EXISTS wms_production_tasks (
         id SERIAL PRIMARY KEY,
         task_id VARCHAR(255) NOT NULL,
@@ -40,7 +28,6 @@ export const initWMSTable = async () => {
       );
     `);
 
-    await wmsDbPool.query(`CREATE INDEX IF NOT EXISTS idx_wms_tasks_task_id ON wms_tasks(task_id);`);
     await wmsDbPool.query(
       `CREATE INDEX IF NOT EXISTS idx_wms_production_tasks_task_id ON wms_production_tasks(task_id);`
     );

@@ -3,22 +3,15 @@ import type { ReactNode } from "react";
 import { Bell, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ModePageToggle } from "@/components/ModePageToggle";
-import { useLocation } from "react-router-dom";
 
 type DashboardHeaderProps = {
   children?: ReactNode;
 };
 
 export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
-  const location = useLocation();
-  const isProduction = location.pathname.startsWith("/production");
-
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 h-16 border-b bg-card/80 backdrop-blur-sm ${
-        isProduction ? "border-emerald-500/25" : "border-primary/25"
-      }`}
+      className="fixed inset-x-0 top-0 z-50 h-16 border-b border-emerald-500/25 bg-card/80 backdrop-blur-sm"
     >
       <div className="flex h-full w-full items-center justify-between gap-2 bg-card px-3 sm:px-4 lg:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
@@ -34,21 +27,14 @@ export const DashboardHeader = ({ children }: DashboardHeaderProps) => {
               Kalyani Warehouse Management System
             </p>
             <span
-              className={`mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:mt-1 ${
-                isProduction
-                  ? "bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-400"
-                  : "bg-primary/15 text-primary ring-1 ring-primary/30"
-              }`}
+              className="mt-0.5 inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-400 sm:mt-1"
             >
-              {isProduction ? "Production Domain" : "Test Domain"}
+              Production Domain
             </span>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div className="hidden md:block">
-            <ModePageToggle />
-          </div>
           <ThemeToggle />
           <Button
             variant="ghost"

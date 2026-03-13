@@ -1,5 +1,28 @@
 const PRODUCTION_API = "http://10.74.77.26:8000/api/production";
 
+type ProductionInventoryApiRow = {
+  id: number;
+  task_id: string;
+  pick_station?: string | null;
+  drop_station?: string | null;
+  robotName?: string | null;
+  robot_name?: string | null;
+  status?: string | null;
+  message?: string | null;
+  created_at: string;
+};
+
+const normalizeProductionInventoryRow = (row: ProductionInventoryApiRow) => ({
+  id: row.id,
+  task_id: row.task_id,
+  pick_station: row.pick_station ?? undefined,
+  drop_station: row.drop_station ?? undefined,
+  robotName: row.robotName ?? row.robot_name ?? "UNKNOWN",
+  status: row.status ?? "UNKNOWN",
+  message: row.message ?? undefined,
+  created_at: row.created_at,
+});
+
 export interface ProductionTaskPayload {
   task_id: string;
   action: string;
@@ -71,9 +94,14 @@ export const fetchProductionInventory = async (page = 1, limit = 25) => {
   if (!res.ok) {
     throw new Error(await res.text());
   }
+
   const json = await res.json();
+  const rows = Array.isArray(json.data)
+    ? (json.data as ProductionInventoryApiRow[]).map(normalizeProductionInventoryRow)
+    : [];
+
   return {
-    rows: json.data ?? [],
+    rows,
     total: json.total ?? 0,
     page: json.page ?? page,
     pageSize: json.pageSize ?? limit,

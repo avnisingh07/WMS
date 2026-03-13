@@ -6,9 +6,6 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import NotFound from "./pages/NotFound";
 import { AppLayout } from "./components/AppLayout";
-import TestOperationsPage from "./modules/test/pages/TestOperationsPage";
-import TestInventoryPage from "./modules/test/pages/TestInventoryPage";
-import TestMonitoringPage from "./modules/test/pages/TestMonitoringPage";
 import ProductionOperationsPage from "./modules/production/pages/ProductionOperationsPage";
 import ProductionInventoryPage from "./modules/production/pages/ProductionInventoryPage";
 import ProductionMonitoringPage from "./modules/production/pages/ProductionMonitoringPage";
@@ -24,11 +21,7 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route element={<AppLayout />}>
-              <Route path="/" element={<Navigate to="/test" replace />} />
-
-              <Route path="/test" element={<TestOperationsPage />} />
-              <Route path="/test/inventory" element={<TestInventoryPage />} />
-              <Route path="/test/monitoring" element={<TestMonitoringPage />} />
+              <Route path="/" element={<Navigate to="/production" replace />} />
 
               <Route path="/production" element={<ProductionOperationsPage />} />
               <Route path="/production/inventory" element={<ProductionInventoryPage />} />
