@@ -1,6 +1,6 @@
 import app from "./app";
 import { wmsDbPool } from "./shared/infrastructure/db";
-import { initWMSTable } from "./models/response.model";
+import { initWMSTable } from "./models/initWmsTables";
 import { logger } from "./shared/logger/logger";
 
 wmsDbPool
