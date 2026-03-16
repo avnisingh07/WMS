@@ -1,3 +1,4 @@
+import { linkFmsTaskId } from "./production.repository";
 import { createActionLog } from "../logs/log.repository";
 import {
   createProductionTaskRecord,
@@ -5,6 +6,7 @@ import {
   fetchProductionMonitoring,
   saveProductionResponse,
   updateProductionTaskStatus,
+  updateProductionTaskStatusByFmsId
 } from "./production.repository";
 import { PRODUCTION_TASK_LIFECYCLE } from "./production.lifecycle";
 
@@ -22,6 +24,9 @@ const FMS_API_BASE =
 const FMS_TRANSPORT_URL =
   process.env.FMS_TRANSPORT_URL ||
   `${FMS_API_BASE}/api/v1/transport`;
+
+const FMS_DASHBOARD_URL = 
+  `${FMS_API_BASE}/api/v1/transport/dashboard/overview`;
 
 const tryParseJson = (text: string): unknown => {
   try {
@@ -65,42 +70,6 @@ const normalizeDispatchResponse = (raw: unknown): unknown => {
    1️⃣ CREATE + DISPATCH PRODUCTION TASK
 ============================================================ */
 
-export const createProductionTask = async (payload: {
-  task_id: string;
-  action?: string;
-  target: { pickStationId?: string; dropStationId?: string };
-  priority?: number;
-  source?: "QR" | "MANUAL";
-}) => {
-  const pickStationId = payload.target?.pickStationId;
-  const dropStationId = payload.target?.dropStationId;
-
-  if (!payload.task_id || !pickStationId || !dropStationId) {
-    throw new Error(
-      "Invalid production task payload: task_id, pickStationId and dropStationId are required"
-    );
-  }
-
-  const task = await createProductionTaskRecord({
-    task_id: payload.task_id,
-    action: payload.action ?? "MOVE",
-    pickStationId,
-    dropStationId,
-    priority: payload.priority ?? 1,
-  });
-
-  await createActionLog({
-    task_id: payload.task_id,
-    action: payload.action ?? "MOVE",
-    station_name: `${pickStationId} -> ${dropStationId}`,
-    status: "CREATED",
-    source: payload.source ?? "MANUAL",
-    message: "Production task created",
-  });
-
-  return task;
-};
-
 export const executeProductionTaskViaFms = async (payload: {
   task_id: string;
   action?: string;
@@ -117,24 +86,48 @@ export const executeProductionTaskViaFms = async (payload: {
   const response = await fetch(FMS_TRANSPORT_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      pickStationId,
-      dropStationId,
-    }),
+    body: JSON.stringify({ pickStationId, dropStationId }),
   });
 
   const responseText = await response.text();
   const responseBody = tryParseJson(responseText);
 
   if (!response.ok) {
+    await updateProductionTaskStatus(payload.task_id, "FAILED");
     const err = new Error("FMS rejected production task");
     (err as any).status = response.status;
     (err as any).details = responseBody;
     throw err;
   }
 
-  return { statusCode: response.status, body: normalizeDispatchResponse(responseBody) };
+  const normalized = normalizeDispatchResponse(responseBody) as any;
+
+  // ✅ Extract FMS's taskId — check all common field names
+  const fmsTaskId =
+    normalized?.taskId ??
+    normalized?.task_id ??
+    normalized?.data?.taskId ??
+    normalized?.data?.task_id ??
+    null;
+
+  // ✅ Link FMS taskId to WMS row + set status to PENDING
+  await linkFmsTaskId(payload.task_id, fmsTaskId, "PENDING");
+
+  await createActionLog({
+  task_id: payload.task_id,
+  action: payload.action ?? "MOVE",
+  status: "PENDING",
+  source: "FMS",
+  message: `Dispatched to FMS. FMS taskId: ${fmsTaskId ?? "unknown"}`,
+  pick_station: pickStationId,
+  drop_station: dropStationId,
+  fms_task_id: fmsTaskId
+});
+
+  return { statusCode: response.status, body: normalized };
 };
+
+
 
 /* ============================================================
    2️⃣ MARK TASK ACCEPTED (Optional explicit FMS acknowledgment)
@@ -148,13 +141,14 @@ export const markProductionTaskAccepted = async (task_id: string) => {
   const task = await updateProductionTaskStatus(task_id, "ACCEPTED");
 
   await createActionLog({
-    task_id,
-    action: "PICK_DROP",
-    station_name: "UNKNOWN",
-    status: "ACCEPTED",
-    source: "FMS",
-    message: "Production task accepted",
-  });
+  task_id,
+  action: "PICK_DROP",
+  status: "ACCEPTED",
+  source: "FMS",
+  message: "Production task accepted",
+  pick_station: null,
+  drop_station: null,
+});
 
   return task;
 };
@@ -200,17 +194,15 @@ export const validateAndSaveProductionResponse = async (
   /* Persist callback */
   const saved = await saveProductionResponse(payload);
 
-  /* Update lifecycle status from FMS */
-  await updateProductionTaskStatus(payload.task_id, payload.status);
-
   await createActionLog({
-    task_id: payload.task_id,
-    action: "PICK_DROP",
-    station_name: payload.station,
-    status: payload.status,
-    source: "FMS",
-    message: payload.message ?? "FMS status update",
-  });
+  task_id: payload.task_id,
+  action: "PICK_DROP",
+  status: payload.status,
+  source: "FMS",
+  message: payload.message ?? "FMS status update",
+  pick_station: payload.station,
+  drop_station: null,
+});
 
   return saved;
 };
@@ -237,4 +229,56 @@ export const getProductionMonitoringSnapshot = async () => {
     ...data,
     lifecycleStates: [...PRODUCTION_TASK_LIFECYCLE],
   };
+};
+
+export const createProductionTask = async (payload: {
+  task_id: string;
+  action?: string;
+  target: { pickStationId: string; dropStationId: string };  // ← matches frontend shape
+  priority?: number;
+}) => {
+  const pickStationId = payload.target?.pickStationId;
+  const dropStationId = payload.target?.dropStationId;
+
+  if (!payload.task_id || !pickStationId || !dropStationId) {
+    throw new Error(
+      "Invalid production payload: task_id, pickStationId and dropStationId are required"
+    );
+  }
+
+  return createProductionTaskRecord({
+    task_id: payload.task_id,
+    action: payload.action ?? "MOVE",
+    pickStationId,
+    dropStationId,
+    priority: payload.priority ?? 1,
+  });
+};
+
+export const syncFmsTaskStatuses = async (): Promise<void> => {
+  let res: globalThis.Response;
+
+  try {
+    res = await fetch(FMS_DASHBOARD_URL);
+  } catch {
+    // FMS unreachable — skip silently, try again next interval
+    return;
+  }
+
+  if (!res.ok) return;
+
+  const json = await res.json();
+  const activeTasks: Array<{
+    taskId: string;
+    status: string;
+    robotId?: string;
+  }> = json?.data?.activeTasks ?? [];
+
+  for (const task of activeTasks) {
+    await updateProductionTaskStatusByFmsId(
+      task.taskId,
+      task.status,
+      task.robotId ?? null
+    );
+  }
 };

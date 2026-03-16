@@ -7,6 +7,7 @@ import {
   checkProductionFMSHealth,
   sendProductionActionToFMS,
   saveProductionTaskResponse,
+  createProductionTask,  
 } from "../api/production.api";
 
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -126,56 +127,65 @@ const ProductionOperationsPage = () => {
   };
 
   const handleSendAction = async () => {
-    if (!selectedPickStation || !selectedDropStation) return;
+  if (!selectedPickStation || !selectedDropStation) return;
 
-    const taskId = generateId();
-    const stationLabel = `${selectedPickStation} -> ${selectedDropStation}`;
+  const taskId = generateId();
+  const stationLabel = `${selectedPickStation} -> ${selectedDropStation}`;
 
-    try {
-      setActionStatus("sending");
+  try {
+    setActionStatus("sending");
 
-      const fmsResponse = await sendProductionActionToFMS({
-        task_id: taskId,
-        action: "MOVE",
-        target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
-        priority: 1,
-      });
-      const normalized = normalizeFmsResponse(fmsResponse);
+    // ✅ ADD THIS — create the DB row first
+    await createProductionTask({
+      task_id: taskId,
+      action: "MOVE",
+      target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
+      priority: 1,
+    });
 
-      const responsePayload: FMSResponsePayload = {
-        task_id: taskId,
-        station: stationLabel,
-        robotName: normalized.robotName,
-        robotId: normalized.robotId,
-        status: normalized.status,
-        message: normalized.message,
-      };
+    // Now execute — linkFmsTaskId will find the row above
+    const fmsResponse = await sendProductionActionToFMS({
+      task_id: taskId,
+      action: "MOVE",
+      target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
+      priority: 1,
+    });
 
-      await saveProductionTaskResponse(responsePayload).catch(() => undefined);
-      setLastFmsResponse(responsePayload);
-      setScans((prev) => [
-        { id: generateId(), timestamp: new Date(), type: "DISPATCH", data: stationLabel },
-        ...prev,
-      ]);
+    const normalized = normalizeFmsResponse(fmsResponse);
 
-      setActionStatus("sent");
-      setTimeout(() => setActionStatus("idle"), 1500);
-    } catch (err: any) {
-      const failedPayload: FMSResponsePayload = {
-        task_id: taskId,
-        station: stationLabel,
-        robotName: "UNKNOWN",
-        robotId: "UNKNOWN",
-        status: "ERROR",
-        message: err?.message || "Dispatch failed",
-      };
+    const responsePayload: FMSResponsePayload = {
+      task_id: taskId,
+      station: stationLabel,
+      robotName: normalized.robotName,
+      robotId: normalized.robotId,
+      status: normalized.status,
+      message: normalized.message,
+    };
 
-      setLastFmsResponse(failedPayload);
-      await saveProductionTaskResponse(failedPayload).catch(() => undefined);
-      setActionStatus("error");
-    }
-  };
+    await saveProductionTaskResponse(responsePayload).catch(() => undefined);
+    setLastFmsResponse(responsePayload);
+    setScans((prev) => [
+      { id: generateId(), timestamp: new Date(), type: "DISPATCH", data: stationLabel },
+      ...prev,
+    ]);
 
+    setActionStatus("sent");
+    setTimeout(() => setActionStatus("idle"), 1500);
+  } catch (err: any) {
+    const failedPayload: FMSResponsePayload = {
+      task_id: taskId,
+      station: stationLabel,
+      robotName: "UNKNOWN",
+      robotId: "UNKNOWN",
+      status: "ERROR",
+      message: err?.message || "Dispatch failed",
+    };
+
+    setLastFmsResponse(failedPayload);
+    await saveProductionTaskResponse(failedPayload).catch(() => undefined);
+    setActionStatus("error");
+  }
+};
   return (
     <div className="bg-background">
       <main className="w-full px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8">

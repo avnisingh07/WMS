@@ -1,0 +1,146 @@
+/**
+ * production.poller.ts (optimized version)
+ *
+ * Efficient lifecycle synchronization with FMS.
+ *
+ * Improvements over naive polling:
+ * - Fetch lifecycle only when status changes
+ * - Avoid repeated calls for terminal tasks
+ * - Maintain in-memory status cache
+ */
+
+import { ingestFmsLifecycle } from "./production.repository";
+
+/* ---------------------------------------------------------
+   FMS Base URL
+--------------------------------------------------------- */
+
+const FMS_BASE =
+  process.env.FMS_TRANSPORT_URL ??
+  "http://10.74.77.26:8056/api/v1/transport";
+
+/* Overview endpoint */
+const FMS_OVERVIEW_URL = `${FMS_BASE}/dashboard/overview`;
+
+/* Lifecycle endpoint */
+const FMS_TASK_DETAILS_URL = `${FMS_BASE}/dashboard/tasks`;
+
+/* Terminal states */
+const TERMINAL_STATUSES = new Set([
+  "COMPLETED",
+  "FAILED",
+  "CANCELLED",
+  "ERROR"
+]);
+
+/*
+Cache of last known task statuses.
+
+Example:
+{
+  "TRANS-123": "ASSIGNED",
+  "TRANS-456": "NAVIGATING_TO_PICK"
+}
+*/
+const taskStatusCache = new Map<string, string>();
+
+/**
+ * Start optimized poller
+ */
+export const startFmsStatusPoller = (intervalMs = 5000) => {
+
+  console.log(`[FMS Poller] Started — polling every ${intervalMs}ms`);
+
+  const poll = async () => {
+
+    try {
+
+      /* -------------------------------------------------
+         STEP 1: Fetch overview (cheap API)
+      -------------------------------------------------- */
+
+      const overviewRes = await fetch(FMS_OVERVIEW_URL);
+
+      if (!overviewRes.ok) return;
+
+      const overviewJson = await overviewRes.json();
+
+      const activeTasks: any[] =
+        overviewJson?.data?.activeTasks ?? [];
+
+      for (const task of activeTasks) {
+
+        const fmsTaskId = task?.taskId;
+        const currentStatus = task?.status;
+
+        if (!fmsTaskId || !currentStatus) continue;
+
+        const previousStatus = taskStatusCache.get(fmsTaskId);
+
+        /*
+        Skip lifecycle fetch if status has not changed
+        */
+
+        if (previousStatus === currentStatus) continue;
+
+        /*
+        Update cache
+        */
+
+        taskStatusCache.set(fmsTaskId, currentStatus);
+
+        /*
+        Stop polling if terminal
+        */
+
+        if (TERMINAL_STATUSES.has(currentStatus)) {
+          console.log(
+            `[FMS Poller] Task ${fmsTaskId} reached terminal state: ${currentStatus}`
+          );
+        }
+
+        /* -------------------------------------------------
+           STEP 2: Fetch lifecycle only when needed
+        -------------------------------------------------- */
+
+        const detailRes = await fetch(
+          `${FMS_TASK_DETAILS_URL}/${fmsTaskId}`
+        );
+
+        if (!detailRes.ok) continue;
+
+        const detailJson = await detailRes.json();
+
+        const taskData = detailJson?.data;
+
+        if (!taskData) continue;
+
+        /* -------------------------------------------------
+           STEP 3: Ingest lifecycle into WMS
+        -------------------------------------------------- */
+
+        await ingestFmsLifecycle({
+          taskId: taskData.taskId,
+          status: taskData.status,
+          pickStationId: taskData.pickStationId,
+          dropStationId: taskData.dropStationId,
+          robotId: taskData.robotId,
+          events: taskData.events ?? []
+        });
+
+      }
+
+    } catch (err) {
+      console.warn("[FMS Poller] Error:", err);
+    }
+
+  };
+
+  /* Run immediately */
+
+  poll();
+
+  /* Continue polling */
+
+  return setInterval(poll, intervalMs);
+};

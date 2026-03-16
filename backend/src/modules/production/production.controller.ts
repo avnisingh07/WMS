@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { wmsDbPool } from "../../shared/infrastructure/db";
 import {
   createProductionTask,
   executeProductionTaskViaFms,
@@ -81,4 +82,38 @@ export const getProductionMonitoringHandler = async (_req: Request, res: Respons
   } catch (err: any) {
     res.status(500).json({ status: "error", message: err.message });
   }
+};
+
+export const fetchTaskTimeline = async (
+  req: Request,
+  res: Response
+) => {
+  const { task_id } = req.params;
+
+  const result = await wmsDbPool.query(
+    `
+    SELECT
+      action,
+      status,
+      source,
+      message,
+      robot_name,
+      pick_station,
+      drop_station,
+      created_at,
+      LAG(created_at) OVER (
+        PARTITION BY task_id
+        ORDER BY created_at
+      ) AS previous_event
+    FROM wms_action_logs
+    WHERE task_id = $1
+    ORDER BY created_at ASC
+    `,
+    [task_id]
+  );
+
+  res.json({
+    success: true,
+    data: result.rows
+  });
 };

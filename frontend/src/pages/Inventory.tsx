@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
 import { fetchTestInventory } from "../modules/test/api/test.api";
 import { fetchProductionInventory } from "../modules/production/api/production.api";
-
+/**
+ * API base URL for backend.
+ * Uses Vite environment variable if defined.
+ */
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://10.74.77.26:8000";
 type InventoryRow = {
     id: number;
     task_id: string;
@@ -13,6 +17,21 @@ type InventoryRow = {
     status: string;
     message?: string;
     created_at: string;
+};
+
+/**
+ * Lifecycle event returned from backend
+ * Source: wms_action_logs table
+ */
+type TaskLifecycleEvent = {
+  action: string;
+  status: string;
+  source: string;
+  message?: string;
+  robot_name?: string;
+  pick_station?: string;
+  drop_station?: string;
+  created_at: string;
 };
 
 type SortField = keyof InventoryRow | null;
@@ -60,7 +79,14 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
         created_at: true,
     });
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
-
+    /**
+     * Stores lifecycle timeline per task
+     * key = task_id
+     */
+    const [taskLifecycle, setTaskLifecycle] = useState<
+    Record<string, TaskLifecycleEvent[]>
+    >({});
+    const [timelineLoading, setTimelineLoading] = useState<Record<string, boolean>>({});
     // NEW: Controls whether we read from wms_tasks (test)
     // or wms_production_tasks (production)
     const [operationMode, setOperationMode] = useState<OperationMode>(defaultMode);
@@ -106,6 +132,59 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                   visibleColumns.created_at,
               ]
         ).filter(Boolean).length;
+    
+
+    /**
+     * Fetch lifecycle timeline for a task
+     *
+     * Backend endpoint:
+     * GET /api/production/tasks/:task_id/timeline
+     *
+     * Data source:
+     * wms_action_logs
+     */
+    /**
+ * Fetch lifecycle timeline for a task.
+ * Backend source: wms_action_logs
+ */
+const fetchTaskLifecycle = async (taskId: string) => {
+  try {
+
+    setTimelineLoading(prev => ({
+      ...prev,
+      [taskId]: true
+    }));
+
+    const res = await fetch(
+      `${API_BASE}/api/production/tasks/${taskId}/timeline`
+    );
+
+    if (!res.ok) {
+      throw new Error("Lifecycle fetch failed");
+    }
+
+    const json = await res.json();
+
+    const events = (json?.data ?? []).sort(
+      (a: TaskLifecycleEvent, b: TaskLifecycleEvent) =>
+        new Date(a.created_at).getTime() -
+        new Date(b.created_at).getTime()
+    );
+
+    setTaskLifecycle(prev => ({
+      ...prev,
+      [taskId]: events
+    }));
+
+  } catch (err) {
+    console.error("Lifecycle fetch failed:", taskId, err);
+  } finally {
+    setTimelineLoading(prev => ({
+      ...prev,
+      [taskId]: false
+    }));
+  }
+};
 
     // Debounced search
     useEffect(() => {
@@ -277,15 +356,26 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
         }
     };
 
-    // Row expansion
-    const toggleRowExpansion = (id: number) => {
-        const newExpanded = new Set(expandedRows);
-        if (newExpanded.has(id)) {
-            newExpanded.delete(id);
-        } else {
-            newExpanded.add(id);
+    /**
+     * Expand / collapse table row
+     *
+     * When expanding, fetch lifecycle events
+     */
+    const toggleRowExpansion = (id: number, taskId: string) => {
+    const newExpanded = new Set(expandedRows);
+
+    if (newExpanded.has(id)) {
+        newExpanded.delete(id);
+    } else {
+        newExpanded.add(id);
+
+        // fetch lifecycle when opening row
+        if (!(taskId in taskLifecycle)){
+        fetchTaskLifecycle(taskId);
         }
-        setExpandedRows(newExpanded);
+    }
+
+    setExpandedRows(newExpanded);
     };
 
     // Row selection
@@ -942,7 +1032,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                 </TableCell>
                                                 <TableCell>
                                                     <button
-                                                        onClick={() => toggleRowExpansion(r.id)}
+                                                        onClick={() => toggleRowExpansion(r.id, r.task_id)}
                                                         className="p-1 text-muted-foreground transition-colors hover:text-primary"
                                                     >
                                                         {expandedRows.has(r.id) ? "▼" : "▶"}
@@ -1001,62 +1091,98 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
                                                 )}
                                             </TableRow>
                                             {expandedRows.has(r.id) && (
-                                                <tr>
-                                                    <td colSpan={visibleColumnCount + 2} className="bg-muted/30 p-6 border-t border-b border-border">
-                                                        <div className="space-y-4 text-sm">
-                                                            <div className="flex items-center gap-2 text-base font-semibold text-foreground mb-3 border-b border-border pb-2">
-                                                                Detailed Information
-                                                            </div>
-                                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                                                <div className="bg-card p-3 rounded border border-border">
-                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Task ID</strong>
-                                                                    <div className="font-mono mt-1 text-foreground">{r.task_id}</div>
-                                                                </div>
-                                                                <div className="bg-card p-3 rounded border border-border">
-                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Robot Details</strong>
-                                                                    <div className="mt-1 text-foreground">
-                                                                        <div className="font-medium">{r.robotName}</div>
-                                                                    </div>
-                                                                </div>
-                                                                {operationMode === "production" ? (
-                                                                    <>
-                                                                        <div className="bg-card p-3 rounded border border-border">
-                                                                            <strong className="text-muted-foreground text-xs uppercase tracking-wide">Pick Station</strong>
-                                                                            <div className="mt-1 text-foreground font-medium">{r.pick_station ?? "UNKNOWN"}</div>
-                                                                        </div>
-                                                                        <div className="bg-card p-3 rounded border border-border">
-                                                                            <strong className="text-muted-foreground text-xs uppercase tracking-wide">Drop Station</strong>
-                                                                            <div className="mt-1 text-foreground font-medium">{r.drop_station ?? "UNKNOWN"}</div>
-                                                                        </div>
-                                                                    </>
-                                                                ) : (
-                                                                    <div className="bg-card p-3 rounded border border-border">
-                                                                        <strong className="text-muted-foreground text-xs uppercase tracking-wide">Station</strong>
-                                                                        <div className="mt-1 text-foreground font-medium">{r.station ?? "UNKNOWN"}</div>
-                                                                    </div>
-                                                                )}
-                                                                <div className="bg-card p-3 rounded border border-border">
-                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Status</strong>
-                                                                    <div className="mt-1">
-                                                                        <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${getStatusStyle(r.status)}`}>
-                                                                            {r.status}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                            {r.message && (
-                                                                <div className="bg-card p-3 rounded border border-border">
-                                                                    <strong className="text-muted-foreground text-xs uppercase tracking-wide">Message</strong>
-                                                                    <div className="mt-1 text-foreground/90 whitespace-pre-wrap">{r.message}</div>
-                                                                </div>
-                                                            )}
-                                                            <div className="bg-card p-3 rounded border border-border">
-                                                                <strong className="text-muted-foreground text-xs uppercase tracking-wide">Timestamp</strong>
-                                                                <div className="mt-1 text-foreground font-mono text-sm">{new Date(r.created_at).toLocaleString()}</div>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                </tr>
+                                            <tr>
+                                            <td colSpan={visibleColumnCount + 2}>
+                                            <div className="space-y-4">
+
+                                            {/* BASIC TASK DETAILS */}
+
+                                            <div className="grid grid-cols-2 gap-4">
+
+                                            <div>
+                                            <strong>Task ID</strong>
+                                            <div>{r.task_id}</div>
+                                            </div>
+
+                                            <div>
+                                            <strong>Robot</strong>
+                                            <div>{r.robotName}</div>
+                                            </div>
+
+                                            <div>
+                                            <strong>Pick Station</strong>
+                                            <div>{r.pick_station}</div>
+                                            </div>
+
+                                            <div>
+                                            <strong>Drop Station</strong>
+                                            <div>{r.drop_station}</div>
+                                            </div>
+
+                                            </div>
+
+                                            {/* LIFECYCLE TIMELINE */}
+
+                                            <div className="mt-6">
+
+                                            <h3 className="font-semibold mb-2">
+                                            Task Execution Timeline
+                                            </h3>
+
+                                            <div className="space-y-3">
+                                                {timelineLoading[r.task_id] && (
+                                                <div className="text-sm text-muted-foreground">
+                                                    Loading timeline...
+                                                </div>
+                                                )}
+
+                                                {!timelineLoading[r.task_id] &&
+                                                (!taskLifecycle[r.task_id] || taskLifecycle[r.task_id].length === 0) && (
+                                                <div className="text-sm text-muted-foreground">
+                                                    No lifecycle events recorded yet
+                                                </div>
+                                                )}
+
+                                                {!timelineLoading[r.task_id] &&
+                                                taskLifecycle[r.task_id] &&
+                                                taskLifecycle[r.task_id].map((event, idx) => (
+
+                                            <div
+                                                key={`${event.created_at}-${idx}`}
+                                                className="flex gap-4 items-start border-l-2 border-primary pl-4 relative"
+                                                >
+                                                <div className="absolute -left-[7px] top-1 w-3 h-3 bg-primary rounded-full"></div>
+
+                                                <div className="text-xs text-muted-foreground w-24">
+                                                    {new Date(event.created_at).toLocaleTimeString()}
+                                                </div>
+
+                                                <div>
+                                                    <div className="font-medium text-sm">
+                                                    {event.action}
+                                                    </div>
+
+                                                    {event.message && (
+                                                    <div className="text-sm text-muted-foreground">
+                                                        {event.message}
+                                                    </div>
+                                                    )}
+
+                                                    <div className="text-xs mt-1 text-muted-foreground">
+                                                    Status: {event.status}
+                                                    </div>
+                                                </div>
+                                                </div>
+
+                                            ))}
+
+                                            </div>
+
+                                            </div>
+
+                                            </div>
+                                            </td>
+                                            </tr>
                                             )}
                                         </React.Fragment>
                                     ))}
