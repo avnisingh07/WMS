@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  XCircle,
   Zap,
   Radio,
 } from "lucide-react";
@@ -42,6 +43,9 @@ interface ControlPanelProps {
   onStationChange: (stationId: string) => void;
   onPickStationChange: (stationId: string) => void;
   onDropStationChange: (stationId: string) => void;
+  onCancelTask?: () => void;
+  cancelStatus?: ActionStatus;
+  canCancel?: boolean;
   showModeSwitch?: boolean;
 }
 
@@ -62,12 +66,16 @@ export const ControlPanel = ({
   onStationChange,
   onPickStationChange,
   onDropStationChange,
+  onCancelTask,
+  cancelStatus = "idle",
+  canCancel = false,
   showModeSwitch = true,
 }: ControlPanelProps) => {
   const stationId = selectedStation ?? "";
   const pickStationId = selectedPickStation ?? "";
   const dropStationId = selectedDropStation ?? "";
   const stations = [
+    "station-ws-pick-2",
     "station-ws-pick3",
     "station-pick-store-3",
     "ST01",
@@ -410,6 +418,42 @@ export const ControlPanel = ({
         {/* Animated gradient overlay */}
         <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
       </Button>
+
+      {onCancelTask && (
+        <Button
+          onClick={onCancelTask}
+          disabled={fmsStatus !== "online" || cancelStatus === "sending" || !canCancel}
+          variant="outline"
+          className={cn(
+            "group relative h-12 w-full gap-3 overflow-hidden text-sm font-bold shadow-sm transition-all duration-300",
+            "disabled:opacity-50 disabled:shadow-none",
+            cancelStatus === "idle" &&
+              "border-rose-500/40 bg-rose-500/5 text-rose-600 hover:border-rose-500 hover:bg-rose-500/15 hover:text-foreground hover:shadow-md hover:shadow-rose-500/20",
+            cancelStatus === "sending" &&
+              "border-amber-500/40 bg-amber-500/10 text-amber-700 shadow-amber-500/20",
+            cancelStatus === "sent" &&
+              "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 shadow-emerald-500/20",
+            cancelStatus === "error" &&
+              "border-rose-600/60 bg-rose-500/10 text-rose-700 shadow-rose-500/20"
+          )}
+        >
+          <div className="relative z-10 flex items-center gap-3">
+            {cancelStatus === "sending" && <Loader2 className="h-4 w-4 animate-spin" />}
+            {cancelStatus === "sent" && <CheckCircle2 className="h-4 w-4" />}
+            {cancelStatus === "error" && <AlertCircle className="h-4 w-4" />}
+            {cancelStatus === "idle" && <XCircle className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />}
+
+            <span>
+              {cancelStatus === "idle" && "Cancel FMS Task"}
+              {cancelStatus === "sending" && "Cancelling Task..."}
+              {cancelStatus === "sent" && "Task Cancelled"}
+              {cancelStatus === "error" && "Retry Cancel"}
+            </span>
+          </div>
+
+          <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
+        </Button>
+      )}
 
       {lastFmsResponse && (
         <details className="rounded-md border border-border bg-muted/30 text-sm">

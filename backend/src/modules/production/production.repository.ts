@@ -20,6 +20,7 @@ interface FMSResponseInput {
   task_id: string;     // can be WMS task id OR FMS task id
   station: string;
   robotName: string;
+  robotId?: string | null;
   status: string;
   message?: string;
 }
@@ -39,7 +40,8 @@ interface FMSLifecyclePayload {
   status: string;
   pickStationId: string;
   dropStationId: string;
-  robotId: string;
+  robotId: string | null;
+  robotName?: string | null;
   events: FMSEvent[];
 }
 
@@ -122,6 +124,7 @@ export const saveProductionResponse = async (payload: FMSResponseInput) => {
     UPDATE wms_production_tasks
     SET
       robot_name = COALESCE(NULLIF($2,''), robot_name),
+      robot_id   = COALESCE(NULLIF($5,''), robot_id),
       status     = $3,
       message    = $4,
       updated_at = NOW()
@@ -133,7 +136,8 @@ export const saveProductionResponse = async (payload: FMSResponseInput) => {
       payload.task_id,
       payload.robotName,
       payload.status,
-      payload.message ?? null
+      payload.message ?? null,
+      payload.robotId ?? null
     ]
   );
 
@@ -228,7 +232,8 @@ export const ingestFmsLifecycle = async (task: FMSLifecyclePayload) => {
   await updateProductionTaskStatusByFmsId(
     task.taskId,
     task.status,
-    task.robotId
+    task.robotId,
+    task.robotName ?? null
   );
 
   for (const event of task.events) {
@@ -240,7 +245,7 @@ export const ingestFmsLifecycle = async (task: FMSLifecyclePayload) => {
       status: event.toStatus ?? task.status,
       source: event.triggeredBy,
       message: event.message ?? undefined,
-      robot_name: task.robotId,
+      robot_name: task.robotName ?? undefined,
       pick_station: task.pickStationId,
       drop_station: task.dropStationId,
       created_at: event.timestamp
@@ -266,9 +271,11 @@ export const fetchProductionInventory = async (
       SELECT
         id,
         task_id,
+        fms_task_id,
         pick_station,
         drop_station,
         robot_name AS "robotName",
+        robot_id AS "robotId",
         status,
         message,
         created_at,
@@ -362,7 +369,8 @@ export const linkFmsTaskId = async (
 export const updateProductionTaskStatusByFmsId = async (
   fms_task_id: string,
   status: string,
-  robotId: string | null
+  robotId: string | null,
+  robotName: string | null = null
 ) => {
 
   const result = await wmsDbPool.query(
@@ -370,12 +378,13 @@ export const updateProductionTaskStatusByFmsId = async (
     UPDATE wms_production_tasks
     SET
       status     = $2,
-      robot_name = COALESCE(NULLIF($3,''), robot_name),
+      robot_id   = COALESCE(NULLIF($3,''), robot_id),
+      robot_name = COALESCE(NULLIF($4,''), robot_name),
       updated_at = NOW()
     WHERE fms_task_id = $1
     RETURNING *;
     `,
-    [fms_task_id, status, robotId ?? null]
+    [fms_task_id, status, robotId ?? null, robotName ?? null]
   );
 
   return result.rows[0];

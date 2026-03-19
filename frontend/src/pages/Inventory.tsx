@@ -10,13 +10,31 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://10.74.77.26:8000";
 type InventoryRow = {
     id: number;
     task_id: string;
+    fms_task_id?: string | null;
     station?: string;
     pick_station?: string;
     drop_station?: string;
+    robotId?: string | null;
     robotName: string;
     status: string;
     message?: string;
     created_at: string;
+};
+
+const ROBOT_NAME_OVERRIDES: Record<string, string> = {
+    "2": "stacker",
+    "1222": "turtlebot",
+};
+
+const applyRobotNameOverride = (row: InventoryRow): InventoryRow => {
+    const robotId = row.robotId ? String(row.robotId).trim() : "";
+    const override = robotId ? ROBOT_NAME_OVERRIDES[robotId] : undefined;
+
+    if (!override || row.robotName === override) {
+        return row;
+    }
+
+    return { ...row, robotName: override };
 };
 
 /**
@@ -70,9 +88,11 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     const [autoRefresh, setAutoRefresh] = useState(false);
     const [visibleColumns, setVisibleColumns] = useState({
         task_id: true,
+        fms_task_id: true,
         station: true,
         pick_station: true,
         drop_station: true,
+        robotId: true,
         robotName: true,
         status: true,
         message: true,
@@ -101,8 +121,10 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     const productionColumnNames = [
         "id",
         "task_id",
+        "fms_task_id",
         "pick_station",
         "drop_station",
+        "robot_id",
         "robot_name",
         "status",
         "message",
@@ -116,8 +138,10 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
         (operationMode === "production"
             ? [
                   visibleColumns.task_id,
+                  visibleColumns.fms_task_id,
                   visibleColumns.pick_station,
                   visibleColumns.drop_station,
+                  visibleColumns.robotId,
                   visibleColumns.robotName,
                   visibleColumns.status,
                   visibleColumns.message,
@@ -200,7 +224,7 @@ const fetchTaskLifecycle = async (taskId: string) => {
 
         try {
             const { rows: fetched, total: t } = await fetchTestInventory(pageNumber, limit);
-            setTestRows(fetched as InventoryRow[]);
+            setTestRows((fetched as InventoryRow[]).map(applyRobotNameOverride));
             setTestTotal(t as number);
             setTestPage(pageNumber);
             setTestPageSize(limit);
@@ -218,7 +242,7 @@ const fetchTaskLifecycle = async (taskId: string) => {
 
         try {
             const { rows: fetched, total: t } = await fetchProductionInventory(pageNumber, limit);
-            setProductionRows(fetched as InventoryRow[]);
+            setProductionRows((fetched as InventoryRow[]).map(applyRobotNameOverride));
             setProductionTotal(t as number);
             setProductionPage(pageNumber);
             setProductionPageSize(limit);
@@ -284,7 +308,9 @@ const fetchTaskLifecycle = async (taskId: string) => {
             const s = search.toLowerCase();
             filtered = filtered.filter((r) =>
                 r.task_id.toLowerCase().includes(s) ||
+                (r.fms_task_id && r.fms_task_id.toLowerCase().includes(s)) ||
                 getStationLabel(r).toLowerCase().includes(s) ||
+                (r.robotId && r.robotId.toLowerCase().includes(s)) ||
                 r.robotName.toLowerCase().includes(s) ||
                 (r.message && r.message.toLowerCase().includes(s))
             );
@@ -339,7 +365,7 @@ const fetchTaskLifecycle = async (taskId: string) => {
             total: total,  // Total records in database, not just current page
             filtered: processedRows.length,
             statusCounts,
-            uniqueRobots: new Set(rows.map(r => r.robotName)).size,
+            uniqueRobots: new Set(rows.map(r => r.robotId ?? r.robotName)).size,
             uniqueStations: new Set(rows.map(r => getStationLabel(r))).size,
             uniquePickStations: new Set(rows.map(r => r.pick_station ?? "UNKNOWN")).size,
             uniqueDropStations: new Set(rows.map(r => r.drop_station ?? "UNKNOWN")).size,
@@ -405,11 +431,11 @@ const fetchTaskLifecycle = async (taskId: string) => {
 
         const csv = [
             (operationMode === "production"
-                ? ["task_id", "pick_station", "drop_station", "robotName", "status", "message", "created_at"]
+                ? ["task_id", "fms_task_id", "pick_station", "drop_station", "robotId", "robotName", "status", "message", "created_at"]
                 : ["task_id", "station", "robotName", "status", "message", "created_at"]).join(","),
             ...selectedData.map((r) =>
                 (operationMode === "production"
-                    ? [r.task_id, r.pick_station ?? "", r.drop_station ?? "", r.robotName, r.status, (r.message ?? "").replace(/\n/g, " "), r.created_at]
+                    ? [r.task_id, r.fms_task_id ?? "", r.pick_station ?? "", r.drop_station ?? "", r.robotId ?? "", r.robotName, r.status, (r.message ?? "").replace(/\n/g, " "), r.created_at]
                     : [r.task_id, r.station ?? "", r.robotName, r.status, (r.message ?? "").replace(/\n/g, " "), r.created_at]
                 )
                   .map((c) => `"${String(c).replace(/"/g, '""')}"`)
@@ -741,7 +767,7 @@ const fetchTaskLifecycle = async (taskId: string) => {
                             <input
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
-                                placeholder={operationMode === "production" ? "Search task, pick/drop, robot, message..." : "Search task, station, robot, message..."}
+                                placeholder={operationMode === "production" ? "Search task, FMS task, pick/drop, robot id/name, message..." : "Search task, station, robot, message..."}
                                 className="w-full border border-border rounded-lg px-4 py-2 pr-10 text-sm transition-all focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                             {searchInput && (
@@ -858,7 +884,7 @@ const fetchTaskLifecycle = async (taskId: string) => {
                             <summary className="cursor-pointer text-muted-foreground hover:text-foreground font-medium">Column Visibility</summary>
                             <div className="flex gap-4 mt-3 flex-wrap">
                                 {(operationMode === "production"
-                                    ? ["task_id", "pick_station", "drop_station", "robotName", "status", "message", "created_at"]
+                                    ? ["task_id", "fms_task_id", "pick_station", "drop_station", "robotId", "robotName", "status", "message", "created_at"]
                                     : ["task_id", "station", "robotName", "status", "message", "created_at"]
                                 ).map(col => (
                                     <label key={col} className="flex items-center gap-2 cursor-pointer">
@@ -868,7 +894,12 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                             onChange={(e) => setVisibleColumns({ ...visibleColumns, [col]: e.target.checked })}
                                             className="rounded border-border text-primary"
                                         />
-                                        <span className="capitalize text-foreground/90">{col.replace('_', ' ')}</span>
+                                        <span className="capitalize text-foreground/90">
+                                            {col
+                                                .replace(/_/g, ' ')
+                                                .replace('robotId', 'robot id')
+                                                .replace('robotName', 'robot name')}
+                                        </span>
                                     </label>
                                 ))}
                             </div>
@@ -955,6 +986,16 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                 </div>
                                             </TableHead>
                                         )}
+                                        {operationMode === "production" && visibleColumns.fms_task_id && (
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("fms_task_id")}>
+                                                <div className="flex items-center gap-2 font-semibold">
+                                                    FMS Task ID
+                                                    {sortField === "fms_task_id" && (
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                    )}
+                                                </div>
+                                            </TableHead>
+                                        )}
                                         {operationMode === "test" && visibleColumns.station && (
                                             <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("station")}>
                                                 <div className="flex items-center gap-2 font-semibold">
@@ -985,10 +1026,20 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                 </div>
                                             </TableHead>
                                         )}
+                                        {operationMode === "production" && visibleColumns.robotId && (
+                                            <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("robotId")}>
+                                                <div className="flex items-center gap-2 font-semibold">
+                                                    Robot ID
+                                                    {sortField === "robotId" && (
+                                                        <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
+                                                    )}
+                                                </div>
+                                            </TableHead>
+                                        )}
                                         {visibleColumns.robotName && (
                                             <TableHead className="cursor-pointer text-foreground transition-colors hover:bg-muted/80" onClick={() => handleSort("robotName")}>
                                                 <div className="flex items-center gap-2 font-semibold">
-                                                    Robot
+                                                    Robot Name
                                                     {sortField === "robotName" && (
                                                         <span className="text-primary/80">{sortDirection === "asc" ? "↑" : "↓"}</span>
                                                     )}
@@ -1043,6 +1094,11 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                         {highlightText(r.task_id)}
                                                     </TableCell>
                                                 )}
+                                                {operationMode === "production" && visibleColumns.fms_task_id && (
+                                                    <TableCell className="font-mono text-sm text-foreground/90">
+                                                        {r.fms_task_id ? highlightText(r.fms_task_id) : <span className="text-muted-foreground/80 italic">-</span>}
+                                                    </TableCell>
+                                                )}
                                                 {operationMode === "test" && visibleColumns.station && (
                                                     <TableCell>
                                                         <span className="text-foreground/90 font-medium">
@@ -1062,6 +1118,11 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                         <span className="text-foreground/90 font-medium">
                                                             {highlightText(r.drop_station ?? "UNKNOWN")}
                                                         </span>
+                                                    </TableCell>
+                                                )}
+                                                {operationMode === "production" && visibleColumns.robotId && (
+                                                    <TableCell className="font-mono text-sm text-foreground/90">
+                                                        {r.robotId ? highlightText(r.robotId) : <span className="text-muted-foreground/80 italic">-</span>}
                                                     </TableCell>
                                                 )}
                                                 {visibleColumns.robotName && (
@@ -1104,8 +1165,20 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                             <div>{r.task_id}</div>
                                             </div>
 
+                                            {operationMode === "production" && (
                                             <div>
-                                            <strong>Robot</strong>
+                                            <strong>FMS Task ID</strong>
+                                            <div>{r.fms_task_id ?? "-"}</div>
+                                            </div>
+                                            )}
+
+                                            <div>
+                                            <strong>Robot ID</strong>
+                                            <div>{r.robotId ?? "-"}</div>
+                                            </div>
+
+                                            <div>
+                                            <strong>Robot Name</strong>
                                             <div>{r.robotName}</div>
                                             </div>
 

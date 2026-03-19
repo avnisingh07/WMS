@@ -44,6 +44,18 @@ Example:
 */
 const taskStatusCache = new Map<string, string>();
 
+const firstNonEmpty = (...values: unknown[]): string | undefined => {
+  for (const value of values) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return String(value);
+    }
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
+};
+
 /**
  * Start optimized poller
  */
@@ -115,6 +127,33 @@ export const startFmsStatusPoller = (intervalMs = 5000) => {
 
         if (!taskData) continue;
 
+        const robotSource =
+          taskData.robot ??
+          taskData.robotInfo ??
+          taskData.robot_info ??
+          taskData.assignedRobot ??
+          taskData.assigned_robot;
+        const robotObj = robotSource && typeof robotSource === "object" ? robotSource : null;
+        const robotScalar =
+          typeof robotSource === "string" || typeof robotSource === "number" ? robotSource : undefined;
+
+        const robotId = firstNonEmpty(
+          taskData.robotId,
+          taskData.robot_id,
+          robotObj?.id,
+          robotObj?.robotId,
+          robotObj?.robot_id,
+          robotScalar
+        ) ?? null;
+
+        const robotName = firstNonEmpty(
+          taskData.robotName,
+          taskData.robot_name,
+          robotObj?.name,
+          robotObj?.robotName,
+          robotObj?.robot_name
+        ) ?? null;
+
         /* -------------------------------------------------
            STEP 3: Ingest lifecycle into WMS
         -------------------------------------------------- */
@@ -124,7 +163,8 @@ export const startFmsStatusPoller = (intervalMs = 5000) => {
           status: taskData.status,
           pickStationId: taskData.pickStationId,
           dropStationId: taskData.dropStationId,
-          robotId: taskData.robotId,
+          robotId,
+          robotName,
           events: taskData.events ?? []
         });
 

@@ -14,6 +14,7 @@ interface FMSResponseInput {
   task_id: string;
   station: string;
   robotName: string;
+  robotId?: string | null;
   status: string;
   message?: string;
 }
@@ -38,6 +39,9 @@ const tryParseJson = (text: string): unknown => {
 
 const firstNonEmpty = (...values: unknown[]): string | undefined => {
   for (const value of values) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return String(value);
+    }
     if (typeof value === "string" && value.trim().length > 0) {
       return value.trim();
     }
@@ -53,12 +57,40 @@ const normalizeDispatchResponse = (raw: unknown): unknown => {
   const root = raw as Record<string, any>;
   const nested = root.data && typeof root.data === "object" ? (root.data as Record<string, any>) : {};
 
+  const robotSource =
+    root.robot ??
+    nested.robot ??
+    root.robotInfo ??
+    nested.robotInfo ??
+    root.robot_info ??
+    nested.robot_info;
+  const robotObj = robotSource && typeof robotSource === "object" ? (robotSource as Record<string, any>) : null;
+  const robotScalar =
+    typeof robotSource === "string" || typeof robotSource === "number" ? robotSource : undefined;
+
   return {
     ...root,
     robotName:
-      firstNonEmpty(root.robotName, root.robot_name, root.robot, nested.robotName, nested.robot_name, nested.robot) ||
-      null,
-    robotId: firstNonEmpty(root.robotId, root.robot_id, nested.robotId, nested.robot_id) || null,
+      firstNonEmpty(
+        root.robotName,
+        root.robot_name,
+        nested.robotName,
+        nested.robot_name,
+        robotObj?.name,
+        robotObj?.robotName,
+        robotObj?.robot_name
+      ) || null,
+    robotId:
+      firstNonEmpty(
+        root.robotId,
+        root.robot_id,
+        nested.robotId,
+        nested.robot_id,
+        robotObj?.id,
+        robotObj?.robotId,
+        robotObj?.robot_id,
+        robotScalar
+      ) || null,
     status:
       firstNonEmpty(root.status, root.task_status, root.state, nested.status, nested.task_status, nested.state) ||
       null,

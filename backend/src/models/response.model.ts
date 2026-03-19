@@ -14,6 +14,7 @@ export const initWMSTable = async () => {
         pick_station VARCHAR(255) NOT NULL,
         drop_station VARCHAR(255) NOT NULL,
         robot_name VARCHAR(255) NOT NULL DEFAULT 'UNKNOWN',
+        robot_id VARCHAR(255),
         status VARCHAR(100) NOT NULL,
         message TEXT,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -27,6 +28,11 @@ export const initWMSTable = async () => {
     await wmsDbPool.query(`
       ALTER TABLE wms_production_tasks
       ADD COLUMN IF NOT EXISTS fms_task_id VARCHAR(255);
+    `);
+
+    await wmsDbPool.query(`
+      ALTER TABLE wms_production_tasks
+      ADD COLUMN IF NOT EXISTS robot_id VARCHAR(255);
     `);
 
     await wmsDbPool.query(`

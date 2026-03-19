@@ -9,6 +9,7 @@ import {
   saveProductionTaskResponse,
   createProductionTask,  
 } from "../api/production.api";
+import { cancelFmsTask } from "@/lib/fmsCancel";
 
 import { StatCard } from "@/components/dashboard/StatCard";
 import { CameraFeed } from "@/components/dashboard/CameraFeed";
@@ -26,6 +27,8 @@ type FMSResponsePayload = {
   message?: string;
 };
 
+const ROBOT_ID = "2";
+
 const generateId = () => {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
@@ -35,6 +38,9 @@ const generateId = () => {
 
 const firstNonEmpty = (...values: unknown[]): string | undefined => {
   for (const value of values) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return String(value);
+    }
     if (typeof value === "string" && value.trim().length > 0) {
       return value.trim();
     }
@@ -44,14 +50,33 @@ const firstNonEmpty = (...values: unknown[]): string | undefined => {
 
 const normalizeFmsResponse = (raw: any) => {
   const nested = raw && typeof raw === "object" && raw.data && typeof raw.data === "object" ? raw.data : {};
+  const robotSource = raw?.robot ?? nested?.robot ?? raw?.robotInfo ?? nested?.robotInfo ?? raw?.robot_info ?? nested?.robot_info;
+  const robotObj = robotSource && typeof robotSource === "object" ? robotSource : null;
+  const robotScalar =
+    (typeof robotSource === "string" || typeof robotSource === "number") ? robotSource : undefined;
 
   return {
     robotName:
-      firstNonEmpty(raw?.robotName, raw?.robot_name, raw?.robot, nested?.robotName, nested?.robot_name, nested?.robot) ||
-      "UNKNOWN",
+      firstNonEmpty(
+        raw?.robotName,
+        raw?.robot_name,
+        nested?.robotName,
+        nested?.robot_name,
+        robotObj?.name,
+        robotObj?.robotName,
+        robotObj?.robot_name
+      ) || "UNKNOWN",
     robotId:
-      firstNonEmpty(raw?.robotId, raw?.robot_id, nested?.robotId, nested?.robot_id) ||
-      "UNKNOWN",
+      firstNonEmpty(
+        raw?.robotId,
+        raw?.robot_id,
+        nested?.robotId,
+        nested?.robot_id,
+        robotObj?.id,
+        robotObj?.robotId,
+        robotObj?.robot_id,
+        robotScalar
+      ) || "UNKNOWN",
     status:
       firstNonEmpty(raw?.status, raw?.task_status, raw?.state, nested?.status, nested?.task_status, nested?.state) ||
       "PENDING",
@@ -59,6 +84,9 @@ const normalizeFmsResponse = (raw: any) => {
       firstNonEmpty(raw?.message, raw?.detail, nested?.message, nested?.detail) || "",
   };
 };
+
+const extractFmsTaskId = (raw: any) =>
+  firstNonEmpty(raw?.taskId, raw?.task_id, raw?.data?.taskId, raw?.data?.task_id);
 
 const ProductionOperationsPage = () => {
   const navigate = useNavigate();
@@ -71,8 +99,10 @@ const ProductionOperationsPage = () => {
   const [selectedDropStation, setSelectedDropStation] = useState<string | null>(null);
   const [lastScan, setLastScan] = useState<{ type: ScanEntry["type"]; data: string } | undefined>();
   const [actionStatus, setActionStatus] = useState<ActionStatus>("idle");
+  const [cancelStatus, setCancelStatus] = useState<ActionStatus>("idle");
   const [fmsStatus, setFmsStatus] = useState<"online" | "offline">("offline");
   const [lastFmsResponse, setLastFmsResponse] = useState<FMSResponsePayload | null>(null);
+  const [lastFmsTaskId, setLastFmsTaskId] = useState<string | null>(null);
 
   const uniqueCodes = new Set(scans.filter((s) => s.type === "QR").map((s) => s.data)).size;
 
@@ -124,68 +154,121 @@ const ProductionOperationsPage = () => {
     setSelectedPickStation(null);
     setSelectedDropStation(null);
     setActionStatus("idle");
+    setCancelStatus("idle");
+    setLastFmsTaskId(null);
   };
 
   const handleSendAction = async () => {
-  if (!selectedPickStation || !selectedDropStation) return;
+    if (!selectedPickStation || !selectedDropStation) return;
 
-  const taskId = generateId();
-  const stationLabel = `${selectedPickStation} -> ${selectedDropStation}`;
+    const taskId = generateId();
+    const stationLabel = `${selectedPickStation} -> ${selectedDropStation}`;
 
-  try {
-    setActionStatus("sending");
+    try {
+      setActionStatus("sending");
+      setCancelStatus("idle");
+      setLastFmsTaskId(null);
 
-    // ✅ ADD THIS — create the DB row first
-    await createProductionTask({
-      task_id: taskId,
-      action: "MOVE",
-      target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
-      priority: 1,
-    });
+      await createProductionTask({
+        task_id: taskId,
+        action: "MOVE",
+        target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
+        priority: 1,
+      });
 
-    // Now execute — linkFmsTaskId will find the row above
-    const fmsResponse = await sendProductionActionToFMS({
-      task_id: taskId,
-      action: "MOVE",
-      target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
-      priority: 1,
-    });
+      const fmsResponse = await sendProductionActionToFMS({
+        task_id: taskId,
+        action: "MOVE",
+        target: { pickStationId: selectedPickStation, dropStationId: selectedDropStation },
+        priority: 1,
+      });
 
-    const normalized = normalizeFmsResponse(fmsResponse);
+      const normalized = normalizeFmsResponse(fmsResponse);
+      const fmsTaskId = extractFmsTaskId(fmsResponse);
 
-    const responsePayload: FMSResponsePayload = {
-      task_id: taskId,
-      station: stationLabel,
-      robotName: normalized.robotName,
-      robotId: normalized.robotId,
-      status: normalized.status,
-      message: normalized.message,
-    };
+      const responsePayload: FMSResponsePayload = {
+        task_id: taskId,
+        station: stationLabel,
+        robotName: normalized.robotName,
+        robotId: normalized.robotId,
+        status: normalized.status,
+        message: normalized.message,
+      };
 
-    await saveProductionTaskResponse(responsePayload).catch(() => undefined);
-    setLastFmsResponse(responsePayload);
-    setScans((prev) => [
-      { id: generateId(), timestamp: new Date(), type: "DISPATCH", data: stationLabel },
-      ...prev,
-    ]);
+      if (fmsTaskId) {
+        setLastFmsTaskId(fmsTaskId);
+      }
 
-    setActionStatus("sent");
-    setTimeout(() => setActionStatus("idle"), 1500);
-  } catch (err: any) {
-    const failedPayload: FMSResponsePayload = {
-      task_id: taskId,
-      station: stationLabel,
-      robotName: "UNKNOWN",
-      robotId: "UNKNOWN",
-      status: "ERROR",
-      message: err?.message || "Dispatch failed",
-    };
+      await saveProductionTaskResponse(responsePayload).catch(() => undefined);
+      setLastFmsResponse(responsePayload);
+      setScans((prev) => [
+        { id: generateId(), timestamp: new Date(), type: "DISPATCH", data: stationLabel },
+        ...prev,
+      ]);
 
-    setLastFmsResponse(failedPayload);
-    await saveProductionTaskResponse(failedPayload).catch(() => undefined);
-    setActionStatus("error");
-  }
-};
+      setActionStatus("sent");
+      setTimeout(() => setActionStatus("idle"), 1500);
+    } catch (err: any) {
+      const failedPayload: FMSResponsePayload = {
+        task_id: taskId,
+        station: stationLabel,
+        robotName: "UNKNOWN",
+        robotId: "UNKNOWN",
+        status: "ERROR",
+        message: err?.message || "Dispatch failed",
+      };
+
+      setLastFmsResponse(failedPayload);
+      await saveProductionTaskResponse(failedPayload).catch(() => undefined);
+      setActionStatus("error");
+    }
+  };
+
+  const handleCancelTask = async () => {
+    if (!lastFmsTaskId) return;
+
+    try {
+      setCancelStatus("sending");
+
+      const cancelResponse = await cancelFmsTask({
+        fmsTaskId: lastFmsTaskId,
+        robotId: ROBOT_ID,
+      });
+
+      const cancelData = (cancelResponse as any)?.data ?? cancelResponse;
+
+      const responsePayload: FMSResponsePayload = {
+        task_id: lastFmsResponse?.task_id || lastFmsTaskId,
+        station: lastFmsResponse?.station || "-",
+        robotName: lastFmsResponse?.robotName || "UNKNOWN",
+        robotId:
+          typeof cancelData?.robotId === "string" || typeof cancelData?.robotId === "number"
+            ? String(cancelData.robotId)
+            : lastFmsResponse?.robotId || ROBOT_ID,
+        status: cancelData?.status || "CANCELLED",
+        message:
+          cancelData?.errorMessage ||
+          cancelData?.statusDescription ||
+          cancelResponse?.message ||
+          "Task cancelled",
+      };
+
+      await saveProductionTaskResponse(responsePayload).catch(() => undefined);
+      setLastFmsResponse(responsePayload);
+      setCancelStatus("sent");
+      setTimeout(() => setCancelStatus("idle"), 1500);
+    } catch (err: any) {
+      setLastFmsResponse({
+        task_id: lastFmsResponse?.task_id || lastFmsTaskId,
+        station: lastFmsResponse?.station || "-",
+        robotName: lastFmsResponse?.robotName || "UNKNOWN",
+        robotId: lastFmsResponse?.robotId || ROBOT_ID,
+        status: "ERROR",
+        message: err?.message || "Cancel failed",
+      });
+      setCancelStatus("error");
+    }
+  };
   return (
     <div className="bg-background">
       <main className="w-full px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8">
@@ -205,6 +288,8 @@ const ProductionOperationsPage = () => {
             isScanning={isScanning}
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
+            cancelStatus={cancelStatus}
+            canCancel={Boolean(lastFmsTaskId)}
             operationMode="production"
             selectedStation={null}
             selectedPickStation={selectedPickStation}
@@ -214,6 +299,7 @@ const ProductionOperationsPage = () => {
             onStop={handleStop}
             onReset={handleReset}
             onSendAction={handleSendAction}
+            onCancelTask={handleCancelTask}
             onOperationModeChange={(mode) => navigate(mode === "test" ? "/test" : "/production")}
             onStationChange={() => undefined}
             onPickStationChange={setSelectedPickStation}
