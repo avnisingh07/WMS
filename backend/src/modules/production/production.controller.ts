@@ -5,7 +5,7 @@ import {
   executeProductionTaskViaFms,
   getProductionFmsHealth,
   getProductionInventoryPage,
-  getProductionMonitoringSnapshot,
+  //getProductionMonitoringSnapshot,
   markProductionTaskAccepted,
   validateAndSaveProductionResponse,
 } from "./production.service";
@@ -75,14 +75,14 @@ export const getProductionInventoryHandler = async (req: Request, res: Response)
   }
 };
 
-export const getProductionMonitoringHandler = async (_req: Request, res: Response) => {
-  try {
-    const snapshot = await getProductionMonitoringSnapshot();
-    res.json({ status: "ok", data: snapshot });
-  } catch (err: any) {
-    res.status(500).json({ status: "error", message: err.message });
-  }
-};
+// export const getProductionMonitoringHandler = async (_req: Request, res: Response) => {
+//   try {
+//     const snapshot = await getProductionMonitoringSnapshot();
+//     res.json({ status: "ok", data: snapshot });
+//   } catch (err: any) {
+//     res.status(500).json({ status: "error", message: err.message });
+//   }
+// };
 
 export const fetchTaskTimeline = async (
   req: Request,

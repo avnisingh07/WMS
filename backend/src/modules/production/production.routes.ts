@@ -5,7 +5,7 @@ import {
   fetchTaskTimeline,
   getProductionFmsHealthHandler,
   getProductionInventoryHandler,
-  getProductionMonitoringHandler,
+  //getProductionMonitoringHandler,
   markProductionTaskAcceptedHandler,
   saveProductionResponseHandler,
 } from "./production.controller";
@@ -18,7 +18,7 @@ productionRouter.post("/tasks/accepted", markProductionTaskAcceptedHandler);
 productionRouter.post("/response", saveProductionResponseHandler);
 productionRouter.get("/inventory", getProductionInventoryHandler);
 productionRouter.get("/health/fms", getProductionFmsHealthHandler);
-productionRouter.get("/monitoring", getProductionMonitoringHandler);
+//productionRouter.get("/monitoring", getProductionMonitoringHandler);
 productionRouter.get("/tasks/:task_id/timeline",fetchTaskTimeline);
 
 export default productionRouter;

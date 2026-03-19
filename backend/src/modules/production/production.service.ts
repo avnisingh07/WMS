@@ -8,7 +8,7 @@ import {
   updateProductionTaskStatus,
   updateProductionTaskStatusByFmsId
 } from "./production.repository";
-import { PRODUCTION_TASK_LIFECYCLE } from "./production.lifecycle";
+//import { PRODUCTION_TASK_LIFECYCLE } from "./production.lifecycle";
 
 interface FMSResponseInput {
   task_id: string;
@@ -254,14 +254,14 @@ export const getProductionInventoryPage = (
    6️⃣ PRODUCTION MONITORING SNAPSHOT (ISOLATED)
 ============================================================ */
 
-export const getProductionMonitoringSnapshot = async () => {
-  const data = await fetchProductionMonitoring();
+// export const getProductionMonitoringSnapshot = async () => {
+//   const data = await fetchProductionMonitoring();
 
-  return {
-    ...data,
-    lifecycleStates: [...PRODUCTION_TASK_LIFECYCLE],
-  };
-};
+//   return {
+//     ...data,
+//     lifecycleStates: [...PRODUCTION_TASK_LIFECYCLE],
+//   };
+// };
 
 export const createProductionTask = async (payload: {
   task_id: string;
