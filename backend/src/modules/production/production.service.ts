@@ -319,25 +319,39 @@ export const createProductionTask = async (payload: {
 };
 
 export const syncFmsTaskStatuses = async (): Promise<void> => {
-  let res: globalThis.Response;
+  let overviewRes: globalThis.Response;
 
   try {
-    res = await fetch(FMS_DASHBOARD_URL);
+    overviewRes = await fetch(FMS_DASHBOARD_URL);
   } catch {
     // FMS unreachable — skip silently, try again next interval
     return;
   }
 
-  if (!res.ok) return;
+  if (!overviewRes.ok) return;
 
-  const json = await res.json();
+  const overviewJson = await overviewRes.json();
   const activeTasks: Array<{
     taskId: string;
     status: string;
     robotId?: string;
-  }> = json?.data?.activeTasks ?? [];
+  }> = overviewJson?.data?.activeTasks ?? [];
 
   for (const task of activeTasks) {
+    await updateProductionTaskStatusByFmsId(
+      task.taskId,
+      normalizeTransportStatus(task.status),
+      task.robotId ?? null
+    );
+  }
+
+  // Also sync latest task list so recently completed/cancelled tasks
+  // (which may disappear from activeTasks) are reflected in WMS quickly.
+  const latestTasks = await safeFetch(`${TRANSPORT_TASKS_URL}?page=1&limit=50`);
+  const items: Array<{ taskId?: string; status?: string; robotId?: string }> = latestTasks?.items ?? [];
+
+  for (const task of items) {
+    if (!task?.taskId || !task?.status) continue;
     await updateProductionTaskStatusByFmsId(
       task.taskId,
       normalizeTransportStatus(task.status),

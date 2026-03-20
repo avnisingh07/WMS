@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "../components/ui/table";
 import { fetchTestInventory } from "../modules/test/api/test.api";
-import { fetchProductionInventory } from "../modules/production/api/production.api";
+import { fetchProductionInventory, saveProductionTaskResponse } from "../modules/production/api/production.api";
+import { cancelFmsTask } from "@/lib/fmsCancel";
 /**
  * API base URL for backend.
  * Uses Vite environment variable if defined.
  */
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://10.74.77.26:8000";
+const DEFAULT_CANCEL_ROBOT_ID = "2";
 type InventoryRow = {
     id: number;
     task_id: string;
@@ -234,6 +236,7 @@ export default function Inventory({ defaultMode = "test", lockedMode = false }: 
     Record<string, TaskLifecycleEvent[]>
     >({});
     const [timelineLoading, setTimelineLoading] = useState<Record<string, boolean>>({});
+    const [cancelingTaskId, setCancelingTaskId] = useState<string | null>(null);
     // NEW: Controls whether we read from wms_tasks (test)
     // or wms_production_tasks (production)
     const [operationMode, setOperationMode] = useState<OperationMode>(defaultMode);
@@ -346,8 +349,10 @@ const fetchTaskLifecycle = async (taskId: string) => {
         return () => clearTimeout(timer);
     }, [searchInput]);
 
-    const loadTestPage = useCallback(async (pageNumber: number, limit: number) => {
-        setTestLoading(true);
+    const loadTestPage = useCallback(async (pageNumber: number, limit: number, silent = false) => {
+        if (!silent) {
+            setTestLoading(true);
+        }
         setTestError(null);
 
         try {
@@ -360,12 +365,16 @@ const fetchTaskLifecycle = async (taskId: string) => {
             setTestError(e.message || "Failed to load test inventory");
             showToast(e.message || "Failed to load test inventory", "error");
         } finally {
-            setTestLoading(false);
+            if (!silent) {
+                setTestLoading(false);
+            }
         }
     }, []);
 
-    const loadProductionPage = useCallback(async (pageNumber: number, limit: number) => {
-        setProductionLoading(true);
+    const loadProductionPage = useCallback(async (pageNumber: number, limit: number, silent = false) => {
+        if (!silent) {
+            setProductionLoading(true);
+        }
         setProductionError(null);
 
         try {
@@ -378,17 +387,19 @@ const fetchTaskLifecycle = async (taskId: string) => {
             setProductionError(e.message || "Failed to load production inventory");
             showToast(e.message || "Failed to load production inventory", "error");
         } finally {
-            setProductionLoading(false);
+            if (!silent) {
+                setProductionLoading(false);
+            }
         }
     }, []);
 
     const loadActivePage = useCallback(
-        async (mode: OperationMode, pageNumber: number, limit: number) => {
+        async (mode: OperationMode, pageNumber: number, limit: number, silent = false) => {
             if (mode === "production") {
-                await loadProductionPage(pageNumber, limit);
+                await loadProductionPage(pageNumber, limit, silent);
                 return;
             }
-            await loadTestPage(pageNumber, limit);
+            await loadTestPage(pageNumber, limit, silent);
         },
         [loadProductionPage, loadTestPage]
     );
@@ -405,7 +416,7 @@ const fetchTaskLifecycle = async (taskId: string) => {
     useEffect(() => {
         if (!autoRefresh) return;
         const interval = setInterval(() => {
-            loadActivePage(operationMode, page, pageSize);
+            loadActivePage(operationMode, page, pageSize, true);
         }, 5000);
         return () => clearInterval(interval);
     }, [autoRefresh, operationMode, page, pageSize, loadActivePage]);
@@ -638,6 +649,57 @@ const fetchTaskLifecycle = async (taskId: string) => {
         setSortField("created_at");
         setSortDirection("desc");
         showToast("Filters cleared", "success");
+    };
+
+    const isTerminalTaskStatus = (status?: string | null) => {
+        const normalized = (status ?? "").toUpperCase().trim();
+        return ["CANCELLED", "CANCELED", "COMPLETED", "FAILED", "ABORTED", "STOPPED"].includes(normalized);
+    };
+
+    const canCancelTask = (row: InventoryRow) =>
+        operationMode === "production" &&
+        Boolean(row.fms_task_id && row.fms_task_id.trim().length > 0) &&
+        !isTerminalTaskStatus(row.status);
+
+    const handleCancelTask = async (row: InventoryRow) => {
+        if (operationMode !== "production") return;
+
+        const fmsTaskId = row.fms_task_id?.trim();
+        if (!fmsTaskId) {
+            showToast("FMS task ID not found for this row", "error");
+            return;
+        }
+
+        try {
+            setCancelingTaskId(fmsTaskId);
+
+            const robotId =
+                row.robotId && row.robotId.trim().length > 0
+                    ? row.robotId.trim()
+                    : DEFAULT_CANCEL_ROBOT_ID;
+
+            const response = await cancelFmsTask({ fmsTaskId, robotId });
+            const message =
+                response?.message ||
+                `Cancel request sent for FMS task ${fmsTaskId}`;
+
+            const station = `${row.pick_station ?? "UNKNOWN"} -> ${row.drop_station ?? "UNKNOWN"}`;
+            await saveProductionTaskResponse({
+                task_id: row.task_id,
+                station,
+                robotName: row.robotName || "UNKNOWN",
+                robotId,
+                status: "CANCELLED",
+                message,
+            });
+
+            await loadProductionPage(productionPage, productionPageSize, true);
+            showToast("Task cancelled and DB updated", "success");
+        } catch (e: any) {
+            showToast(e?.message || `Failed to cancel FMS task ${fmsTaskId}`, "error");
+        } finally {
+            setCancelingTaskId(null);
+        }
     };
 
     // Loading skeleton
@@ -1262,6 +1324,9 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                 </div>
                                             </TableHead>
                                         )}
+                                        {operationMode === "production" && (
+                                            <TableHead className="text-foreground">Actions</TableHead>
+                                        )}
                                     </tr>
                                 </TableHeader>
                                 <TableBody>
@@ -1345,10 +1410,22 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                         </div>
                                                     </TableCell>
                                                 )}
+                                                {operationMode === "production" && (
+                                                    <TableCell>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleCancelTask(r)}
+                                                            disabled={!canCancelTask(r) || cancelingTaskId !== null}
+                                                            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20 disabled:cursor-not-allowed disabled:opacity-50"
+                                                        >
+                                                            {cancelingTaskId === (r.fms_task_id ?? "") ? "Cancelling..." : "Cancel FMS Task"}
+                                                        </button>
+                                                    </TableCell>
+                                                )}
                                             </TableRow>
                                             {expandedRows.has(r.id) && (
                                             <tr>
-                                            <td colSpan={visibleColumnCount + 2}>
+                                            <td colSpan={visibleColumnCount + (operationMode === "production" ? 3 : 2)}>
                                             <div className="space-y-4">
 
                                             {/* BASIC TASK DETAILS */}

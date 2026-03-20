@@ -74,7 +74,7 @@ const firstNonEmpty = (...values: unknown[]): string | undefined => {
 /**
  * Start optimized poller
  */
-export const startFmsStatusPoller = (intervalMs = 5000) => {
+export const startFmsStatusPoller = (intervalMs = 2000) => {
 
   console.log(`[FMS Poller] Started — polling every ${intervalMs}ms`);
 

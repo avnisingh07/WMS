@@ -386,8 +386,10 @@ const ProductionOperationsPage = () => {
     }
   };
 
+  const cancelTaskId = lastFmsTaskId || activeTaskStatus.taskId || null;
+
   const handleCancelTask = async () => {
-    if (!lastFmsTaskId) return;
+    if (!cancelTaskId) return;
 
     try {
       setCancelStatus("sending");
@@ -398,14 +400,14 @@ const ProductionOperationsPage = () => {
           : ROBOT_ID;
 
       const cancelResponse = await cancelFmsTask({
-        fmsTaskId: lastFmsTaskId,
+        fmsTaskId: cancelTaskId,
         robotId: resolvedRobotId,
       });
 
       const cancelData = (cancelResponse as any)?.data ?? cancelResponse;
 
       const responsePayload: FMSResponsePayload = {
-        task_id: lastFmsResponse?.task_id || lastFmsTaskId,
+        task_id: lastFmsResponse?.task_id || cancelTaskId,
         station: lastFmsResponse?.station || "-",
         robotName: lastFmsResponse?.robotName || "UNKNOWN",
         robotId:
@@ -424,10 +426,10 @@ const ProductionOperationsPage = () => {
       setLastFmsResponse(responsePayload);
       setCancelStatus("sent");
       setTimeout(() => setCancelStatus("idle"), 1500);
-      startCancelVerification(lastFmsTaskId);
+      startCancelVerification(cancelTaskId);
     } catch (err: any) {
       setLastFmsResponse({
-        task_id: lastFmsResponse?.task_id || lastFmsTaskId,
+        task_id: lastFmsResponse?.task_id || cancelTaskId,
         station: lastFmsResponse?.station || "-",
         robotName: lastFmsResponse?.robotName || "UNKNOWN",
         robotId: lastFmsResponse?.robotId || ROBOT_ID,
@@ -461,9 +463,9 @@ const ProductionOperationsPage = () => {
             fmsStatus={fmsStatus}
             actionStatus={actionStatus}
             cancelStatus={cancelStatus}
-            canCancel={Boolean(lastFmsTaskId)}
+            canCancel={Boolean(cancelTaskId)}
             cancelTarget={{
-              fmsTaskId: lastFmsTaskId,
+              fmsTaskId: cancelTaskId,
               robotId:
                 lastFmsResponse?.robotId && lastFmsResponse.robotId !== "UNKNOWN"
                   ? lastFmsResponse.robotId
