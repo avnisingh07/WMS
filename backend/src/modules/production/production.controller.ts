@@ -8,6 +8,15 @@ import {
   //getProductionMonitoringSnapshot,
   markProductionTaskAccepted,
   validateAndSaveProductionResponse,
+  getLatestTransportSnapshot,
+  getTransportMonitoring,
+  getTransportRobot,
+  getTransportRobots,
+  getTransportSnapshots,
+  getTransportStatistics,
+  getTransportTaskDetail,
+  getTransportTasks,
+  syncTransportData,
 } from "./production.service";
 
 export const createProductionTaskHandler = async (req: Request, res: Response) => {
@@ -117,3 +126,201 @@ export const fetchTaskTimeline = async (
     data: result.rows
   });
 };
+
+/* =========================================================================
+   GET /production/transport/monitoring
+   Full dashboard summary — status breakdown, phase failures,
+   robot stats, recent failures, latest snapshot. All from local DB.
+========================================================================= */
+ 
+export const getTransportMonitoringHandler = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    const data = await getTransportMonitoring();
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/tasks
+   Query params: page, limit, status, robot_id
+========================================================================= */
+ 
+export const getTransportTasksHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const page     = Math.max(1, Number(req.query.page     ?? 1));
+    const limit    = Math.max(1, Number(req.query.limit    ?? 25));
+    const status   = req.query.status   as string | undefined;
+    const robot_id = req.query.robot_id as string | undefined;
+ 
+    const { rows, total } = await getTransportTasks({ page, limit, status, robot_id });
+ 
+    res.json({
+      status: "ok",
+      data: rows,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
+      },
+    });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/tasks/:task_id
+   Task row + all events from local DB.
+========================================================================= */
+ 
+export const getTransportTaskDetailHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const taskParam = (req.params as { task_id?: string | string[] }).task_id;
+    const task_id = Array.isArray(taskParam) ? taskParam[0] : taskParam;
+    if (!task_id) {
+      res.status(400).json({ status: "error", message: "task_id required" });
+      return;
+    }
+    const data = await getTransportTaskDetail(task_id);
+ 
+    if (!data) {
+      res.status(404).json({ status: "error", message: "Task not found" });
+      return;
+    }
+ 
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/snapshots
+   Recent overview snapshots for trend charts.
+   Query param: limit (default 48)
+========================================================================= */
+ 
+export const getTransportSnapshotsHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const limit = Math.max(1, Number(req.query.limit ?? 48));
+    const data  = await getTransportSnapshots(limit);
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/snapshots/latest
+========================================================================= */
+ 
+export const getLatestTransportSnapshotHandler = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    const data = await getLatestTransportSnapshot();
+    if (!data) {
+      res.status(404).json({ status: "error", message: "No snapshots yet" });
+      return;
+    }
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/robots
+========================================================================= */
+ 
+export const getTransportRobotsHandler = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    const data = await getTransportRobots();
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/robots/:robot_id
+========================================================================= */
+ 
+export const getTransportRobotHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const robotParam = (req.params as { robot_id?: string | string[] }).robot_id;
+    const robot_id = Array.isArray(robotParam) ? robotParam[0] : robotParam;
+    if (!robot_id) {
+      res.status(400).json({ status: "error", message: "robot_id required" });
+      return;
+    }
+    const data = await getTransportRobot(robot_id);
+ 
+    if (!data) {
+      res.status(404).json({ status: "error", message: "Robot not found" });
+      return;
+    }
+ 
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   GET /production/transport/statistics
+========================================================================= */
+ 
+export const getTransportStatisticsHandler = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    const data = await getTransportStatistics();
+    res.json({ status: "ok", data });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 
+/* =========================================================================
+   POST /production/transport/sync
+   Manually trigger a full sync. Useful for forcing a refresh from the UI.
+========================================================================= */
+ 
+export const triggerTransportSyncHandler = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    await syncTransportData();
+    res.json({ status: "ok", message: "Transport sync completed" });
+  } catch (err: any) {
+    res.status(500).json({ status: "error", message: err.message });
+  }
+};
+ 

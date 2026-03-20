@@ -10,7 +10,7 @@ import { AppLayout } from "./components/AppLayout";
 
 import ProductionOperationsPage from "./modules/production/pages/ProductionOperationsPage";
 import ProductionInventoryPage from "./modules/production/pages/ProductionInventoryPage";
-//import ProductionMonitoringPage from "./modules/production/pages/ProductionMonitoringPage";
+import ProductionMonitoringPage from "./modules/production/pages/ProductionMonitoringPage";
 
 const queryClient = new QueryClient();
 
@@ -30,7 +30,7 @@ const App = () => (
               {/* Production routes */}
               <Route path="/production" element={<ProductionOperationsPage />} />
               <Route path="/production/inventory" element={<ProductionInventoryPage />} />
-              {/* <Route path="/production/monitoring" element={<ProductionMonitoringPage />} /> */}
+              <Route path="/production/monitoring" element={<ProductionMonitoringPage />} />
 
               {/* Fallback */}
               <Route path="*" element={<NotFound />} />

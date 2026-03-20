@@ -37,6 +37,132 @@ const applyRobotNameOverride = (row: InventoryRow): InventoryRow => {
     return { ...row, robotName: override };
 };
 
+const normalizeTimestamp = (value?: string | null): Date | null => {
+    if (!value) return null;
+    const raw = String(value).trim();
+    if (!raw) return null;
+    const hasTimezone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw);
+    let iso = raw;
+    if (!hasTimezone) {
+        iso = raw.replace(" ", "T");
+        iso = iso.endsWith("Z") ? iso : `${iso}Z`;
+    }
+    const parsed = new Date(iso);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+    const fallback = new Date(raw);
+    return Number.isNaN(fallback.getTime()) ? null : fallback;
+};
+
+const formatDateOnly = (value?: string | null) => {
+    const date = normalizeTimestamp(value);
+    if (!date) return "—";
+    return date.toLocaleDateString(undefined, {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+    });
+};
+
+const formatTimeOnly = (value?: string | null) => {
+    const date = normalizeTimestamp(value);
+    if (!date) return "—";
+    return date.toLocaleTimeString(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
+
+const formatDateTime = (value?: string | null) => {
+    const date = normalizeTimestamp(value);
+    if (!date) return "—";
+    return date.toLocaleString(undefined, {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        year: "numeric",
+    });
+};
+
+const timeAgo = (value?: string | null) => {
+    const date = normalizeTimestamp(value);
+    if (!date) return "—";
+    const delta = Date.now() - date.getTime();
+    if (delta < 60_000) return `${Math.max(1, Math.floor(delta / 1000))}s ago`;
+    if (delta < 3_600_000) return `${Math.floor(delta / 60_000)}m ago`;
+    if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)}h ago`;
+    return `${Math.floor(delta / 86_400_000)}d ago`;
+};
+
+const formatDuration = (ms?: number | null) => {
+    if (!ms && ms !== 0) return "—";
+    if (ms < 1000) return `${ms}ms`;
+    if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+    if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m ${Math.floor((ms % 60_000) / 1000)}s`;
+    return `${Math.floor(ms / 3_600_000)}h ${Math.floor((ms % 3_600_000) / 60_000)}m`;
+};
+
+const getDateKey = (value?: string | null) => {
+    const date = normalizeTimestamp(value);
+    if (!date) return "unknown";
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+};
+
+const getLifecycleStageKey = (event: TaskLifecycleEvent) => {
+    const raw = (event.status || event.action || "").toUpperCase().trim();
+    return raw || "UPDATE";
+};
+
+const formatLifecycleStage = (key: string) => {
+    const normalized = key.toUpperCase();
+    const known: Array<[RegExp, string]> = [
+        [/CREATED/, "Created"],
+        [/ACCEPTED/, "Accepted"],
+        [/ASSIGNED/, "Assigned"],
+        [/STARTED|IN_PROGRESS|ACTIVE/, "In Progress"],
+        [/COMPLETED|SUCCEEDED/, "Completed"],
+        [/FAILED|ERROR|ABORTED/, "Failed"],
+        [/CANCELLED|CANCELED/, "Cancelled"],
+        [/PENDING/, "Pending"],
+    ];
+    for (const [pattern, label] of known) {
+        if (pattern.test(normalized)) return label;
+    }
+    return normalized
+        .toLowerCase()
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (m) => m.toUpperCase());
+};
+
+const isImportantLifecycleMessage = (message?: string) =>
+    Boolean(message && /(fail|error|abort|cancel|timeout)/i.test(message));
+
+const condenseLifecycle = (events: TaskLifecycleEvent[]) => {
+    const condensed: Array<TaskLifecycleEvent & { stage: string }> = [];
+    let lastKey: string | null = null;
+
+    for (const event of events) {
+        const key = getLifecycleStageKey(event);
+        const stage = formatLifecycleStage(key);
+
+        if (key !== lastKey) {
+            condensed.push({ ...event, stage });
+            lastKey = key;
+            continue;
+        }
+
+        const last = condensed[condensed.length - 1];
+        if (isImportantLifecycleMessage(event.message) && !isImportantLifecycleMessage(last?.message)) {
+            condensed[condensed.length - 1] = { ...event, stage };
+        }
+    }
+
+    return condensed;
+};
+
 /**
  * Lifecycle event returned from backend
  * Source: wms_action_logs table
@@ -50,6 +176,7 @@ type TaskLifecycleEvent = {
   pick_station?: string;
   drop_station?: string;
   created_at: string;
+  previous_event?: string | null;
 };
 
 type SortField = keyof InventoryRow | null;
@@ -191,13 +318,14 @@ const fetchTaskLifecycle = async (taskId: string) => {
 
     const events = (json?.data ?? []).sort(
       (a: TaskLifecycleEvent, b: TaskLifecycleEvent) =>
-        new Date(a.created_at).getTime() -
-        new Date(b.created_at).getTime()
+        (normalizeTimestamp(a.created_at)?.getTime() ?? 0) -
+        (normalizeTimestamp(b.created_at)?.getTime() ?? 0)
     );
+    const condensed = condenseLifecycle(events);
 
     setTaskLifecycle(prev => ({
       ...prev,
-      [taskId]: events
+      [taskId]: condensed
     }));
 
   } catch (err) {
@@ -321,12 +449,17 @@ const fetchTaskLifecycle = async (taskId: string) => {
             filtered = filtered.filter(r => r.status === statusFilter);
         }
 
-        // Date range filter
-        if (dateRange.start) {
-            filtered = filtered.filter(r => new Date(r.created_at) >= new Date(dateRange.start));
-        }
-        if (dateRange.end) {
-            filtered = filtered.filter(r => new Date(r.created_at) <= new Date(dateRange.end));
+        // Date range filter (local day boundaries)
+        const startDate = dateRange.start ? new Date(`${dateRange.start}T00:00:00`) : null;
+        const endDate = dateRange.end ? new Date(`${dateRange.end}T23:59:59.999`) : null;
+        if (startDate || endDate) {
+            filtered = filtered.filter((r) => {
+                const created = normalizeTimestamp(r.created_at);
+                if (!created) return false;
+                if (startDate && created < startDate) return false;
+                if (endDate && created > endDate) return false;
+                return true;
+            });
         }
 
         // Sorting
@@ -339,7 +472,11 @@ const fetchTaskLifecycle = async (taskId: string) => {
                 if (bVal === undefined || bVal === null) return -1;
                 
                 let comparison = 0;
-                if (typeof aVal === "string" && typeof bVal === "string") {
+                if (sortField === "created_at") {
+                    const aTime = normalizeTimestamp(aVal as string)?.getTime() ?? 0;
+                    const bTime = normalizeTimestamp(bVal as string)?.getTime() ?? 0;
+                    comparison = aTime - bTime;
+                } else if (typeof aVal === "string" && typeof bVal === "string") {
                     comparison = aVal.localeCompare(bVal);
                 } else if (typeof aVal === "number" && typeof bVal === "number") {
                     comparison = aVal - bVal;
@@ -563,7 +700,9 @@ const fetchTaskLifecycle = async (taskId: string) => {
                             </div>
                         )}
                         <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
-                            <span>{new Date(r.created_at).toLocaleString()}</span>
+                            <span>{formatDateTime(r.created_at)}</span>
+                            <span className="text-muted-foreground/60">•</span>
+                            <span>{timeAgo(r.created_at)}</span>
                         </div>
                     </div>
                 </div>
@@ -571,57 +710,113 @@ const fetchTaskLifecycle = async (taskId: string) => {
         </div>
     );
 
+    const getStatusDotClass = (status: string) => {
+        const styles: Record<string, string> = {
+            CREATED: "bg-sky-500",
+            ACCEPTED: "bg-emerald-500",
+            COMPLETED: "bg-primary",
+            FAILED: "bg-destructive",
+            PENDING: "bg-amber-500",
+            IN_PROGRESS: "bg-violet-500",
+            CANCELLED: "bg-orange-500",
+        };
+        return styles[status] || "bg-muted-foreground";
+    };
+
     // Timeline view
     const TimelineView = () => {
-        const groupedByDate = processedRows.reduce((acc, r) => {
-            const date = new Date(r.created_at).toLocaleDateString();
-            if (!acc[date]) acc[date] = [];
-            acc[date].push(r);
+        const grouped = processedRows.reduce((acc, r) => {
+            const key = getDateKey(r.created_at);
+            if (!acc[key]) acc[key] = { label: formatDateOnly(r.created_at), items: [] as InventoryRow[] };
+            acc[key].items.push(r);
             return acc;
-        }, {} as Record<string, InventoryRow[]>);
+        }, {} as Record<string, { label: string; items: InventoryRow[] }>);
+
+        const groups = Object.entries(grouped)
+            .map(([key, value]) => {
+                const sorted = [...value.items].sort(
+                    (a, b) =>
+                        (normalizeTimestamp(b.created_at)?.getTime() ?? 0) -
+                        (normalizeTimestamp(a.created_at)?.getTime() ?? 0)
+                );
+                const dateValue = normalizeTimestamp(sorted[0]?.created_at)?.getTime() ?? 0;
+                return { key, label: value.label, items: sorted, dateValue };
+            })
+            .sort((a, b) => b.dateValue - a.dateValue);
 
         return (
-            <div className="space-y-6">
-                {Object.entries(groupedByDate).map(([date, items]) => (
-                    <div key={date}>
-                        <div className="flex items-center mb-4">
+            <div className="space-y-8">
+                {groups.map((group) => (
+                    <div key={group.key}>
+                        <div className="flex items-center gap-4">
                             <div className="rounded-lg border border-border bg-muted px-4 py-2 text-sm font-semibold text-foreground shadow">
-                                {date}
+                                {group.label}
                             </div>
-                            <div className="ml-4 h-px flex-1 bg-border"></div>
-                            <div className="ml-4 rounded-lg border border-border bg-muted/40 px-3 py-1 text-sm font-medium text-foreground/90">
-                                {items.length} tasks
+                            <div className="h-px flex-1 bg-gradient-to-r from-border via-border/60 to-transparent" />
+                            <div className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-semibold text-foreground/90">
+                                {group.items.length} tasks
                             </div>
                         </div>
-                        <div className="space-y-2 ml-8">
-                            {items.map((r) => (
-                                <div key={r.id} className={`flex items-center gap-4 p-3 border-l-4 border-primary rounded-r-lg shadow-sm transition-all duration-200 hover:shadow-md ${getRowStyle(r.status)} bg-card`}>
-                                    <div className="w-20 rounded border border-border bg-muted/40 px-2 py-1.5 text-center font-mono text-xs text-foreground/90">
-                                        {new Date(r.created_at).toLocaleTimeString()}
-                                    </div>
-                                    <div className="flex-1">
-                                        <div className="font-semibold text-foreground">{r.task_id}</div>
-                                        {operationMode === "production" ? (
-                                            <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
-                                                <span className="font-medium">Pick: {r.pick_station ?? "UNKNOWN"}</span>
-                                                <span className="text-muted-foreground/80">•</span>
-                                                <span className="font-medium">Drop: {r.drop_station ?? "UNKNOWN"}</span>
-                                                <span className="text-muted-foreground/80">•</span>
-                                                <span>{r.robotName}</span>
+
+                        <div className="relative mt-4 pl-6">
+                            <div className="absolute left-2 top-0 h-full w-px bg-gradient-to-b from-primary/40 via-border/60 to-transparent" />
+                            <div className="space-y-3">
+                                {group.items.map((r) => {
+                                    const createdAt = normalizeTimestamp(r.created_at);
+                                    const isRecent = createdAt ? Date.now() - createdAt.getTime() < 30 * 60_000 : false;
+                                    return (
+                                        <div
+                                            key={r.id}
+                                            className={`group relative flex flex-col gap-2 rounded-xl border border-border/70 bg-card/80 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${getRowStyle(r.status)}`}
+                                        >
+                                            <div
+                                                className={`absolute -left-[15px] top-5 h-3.5 w-3.5 rounded-full ring-4 ring-background ${getStatusDotClass(r.status)} ${
+                                                    isRecent ? "animate-pulse" : ""
+                                                }`}
+                                            />
+
+                                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="rounded-md border border-border bg-muted/60 px-2 py-1 font-mono text-xs text-foreground/90">
+                                                        {formatTimeOnly(r.created_at)}
+                                                    </div>
+                                                    <div className="font-semibold text-foreground">
+                                                        {r.task_id}
+                                                    </div>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {timeAgo(r.created_at)}
+                                                    </span>
+                                                </div>
+                                                <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${getStatusStyle(r.status)}`}>
+                                                    {r.status}
+                                                </span>
                                             </div>
-                                        ) : (
-                                            <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3">
-                                                <span className="font-medium">{r.station ?? "UNKNOWN"}</span>
-                                                <span className="text-muted-foreground/80">•</span>
-                                                <span>{r.robotName}</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                    <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${getStatusStyle(r.status)}`}>
-                                        {r.status}
-                                    </span>
-                                </div>
-                            ))}
+
+                                            {operationMode === "production" ? (
+                                                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                                                    <span className="font-medium text-foreground/90">Pick: {r.pick_station ?? "UNKNOWN"}</span>
+                                                    <span className="text-muted-foreground/70">•</span>
+                                                    <span className="font-medium text-foreground/90">Drop: {r.drop_station ?? "UNKNOWN"}</span>
+                                                    <span className="text-muted-foreground/70">•</span>
+                                                    <span>{r.robotName}</span>
+                                                </div>
+                                            ) : (
+                                                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                                                    <span className="font-medium text-foreground/90">{r.station ?? "UNKNOWN"}</span>
+                                                    <span className="text-muted-foreground/70">•</span>
+                                                    <span>{r.robotName}</span>
+                                                </div>
+                                            )}
+
+                                            {r.message && (
+                                                <div className="rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs text-foreground/80">
+                                                    {r.message}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
                 ))}
@@ -1144,9 +1339,9 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                 )}
                                                 {visibleColumns.created_at && (
                                                     <TableCell className="text-sm">
-                                                        <div className="font-medium text-foreground">{new Date(r.created_at).toLocaleDateString()}</div>
+                                                        <div className="font-medium text-foreground">{formatDateOnly(r.created_at)}</div>
                                                         <div className="text-xs text-muted-foreground">
-                                                            {new Date(r.created_at).toLocaleTimeString()}
+                                                            {formatTimeOnly(r.created_at)}
                                                         </div>
                                                     </TableCell>
                                                 )}
@@ -1217,37 +1412,92 @@ const fetchTaskLifecycle = async (taskId: string) => {
                                                 )}
 
                                                 {!timelineLoading[r.task_id] &&
-                                                taskLifecycle[r.task_id] &&
-                                                taskLifecycle[r.task_id].map((event, idx) => (
+                                                taskLifecycle[r.task_id] && (
+                                                <div className="relative space-y-3">
+                                                    <div className="absolute left-3 top-0 h-full w-px bg-gradient-to-b from-primary/40 via-border/60 to-transparent" />
+                                                    {taskLifecycle[r.task_id].map((event, idx) => {
+                                                        const eventTime = normalizeTimestamp(event.created_at);
+                                                        const prevEvent = idx > 0 ? taskLifecycle[r.task_id][idx - 1] : null;
+                                                        const prevTime = prevEvent
+                                                            ? normalizeTimestamp(prevEvent.created_at)
+                                                            : normalizeTimestamp(event.previous_event ?? null);
+                                                        const gapMs = eventTime && prevTime ? eventTime.getTime() - prevTime.getTime() : null;
+                                                        const currentStage =
+                                                            (event as TaskLifecycleEvent & { stage?: string }).stage ??
+                                                            formatLifecycleStage(getLifecycleStageKey(event));
+                                                        const previousStage =
+                                                            prevEvent
+                                                                ? (prevEvent as TaskLifecycleEvent & { stage?: string }).stage ??
+                                                                  formatLifecycleStage(getLifecycleStageKey(prevEvent))
+                                                                : null;
+                                                        return (
+                                                            <div
+                                                                key={`${event.created_at}-${idx}`}
+                                                                className="group relative rounded-xl border border-border/70 bg-card/70 p-4 pl-10 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                                                            >
+                                                                <div className={`absolute left-1.5 top-5 h-3.5 w-3.5 rounded-full ring-4 ring-background ${getStatusDotClass(event.status)}`} />
+                                                                <div className="flex flex-wrap items-start justify-between gap-4">
+                                                                    <div className="min-w-[220px]">
+                                                                        <div className="flex flex-wrap items-center gap-2">
+                                                                            <span className="text-sm font-semibold text-foreground">
+                                                                                {previousStage ? `${previousStage} -> ${currentStage}` : currentStage}
+                                                                            </span>
+                                                                            <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getStatusStyle(event.status)}`}>
+                                                                                {event.status}
+                                                                            </span>
+                                                                        </div>
+                                                                        {event.message && (
+                                                                            <div className="mt-1 text-sm text-muted-foreground">
+                                                                                {event.message}
+                                                                            </div>
+                                                                        )}
+                                                                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground/90">
+                                                                            {event.action && (
+                                                                                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5">
+                                                                                    Action: {event.action}
+                                                                                </span>
+                                                                            )}
+                                                                            {event.source && (
+                                                                                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5">
+                                                                                    Source: {event.source}
+                                                                                </span>
+                                                                            )}
+                                                                            {event.robot_name && (
+                                                                                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5">
+                                                                                    Robot: {event.robot_name}
+                                                                                </span>
+                                                                            )}
+                                                                            {event.pick_station && (
+                                                                                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5">
+                                                                                    Pick: {event.pick_station}
+                                                                                </span>
+                                                                            )}
+                                                                            {event.drop_station && (
+                                                                                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5">
+                                                                                    Drop: {event.drop_station}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
 
-                                            <div
-                                                key={`${event.created_at}-${idx}`}
-                                                className="flex gap-4 items-start border-l-2 border-primary pl-4 relative"
-                                                >
-                                                <div className="absolute -left-[7px] top-1 w-3 h-3 bg-primary rounded-full"></div>
-
-                                                <div className="text-xs text-muted-foreground w-24">
-                                                    {new Date(event.created_at).toLocaleTimeString()}
+                                                                    <div className="text-right text-xs text-muted-foreground">
+                                                                        <div className="font-mono text-sm text-foreground/90">{formatTimeOnly(event.created_at)}</div>
+                                                                        <div>{formatDateOnly(event.created_at)}</div>
+                                                                        <div className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+                                                                            {timeAgo(event.created_at)}
+                                                                        </div>
+                                                                        {gapMs !== null && (
+                                                                            <div className="mt-2 inline-flex rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[10px] font-semibold text-foreground/80">
+                                                                                Δ {formatDuration(gapMs)}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
                                                 </div>
-
-                                                <div>
-                                                    <div className="font-medium text-sm">
-                                                    {event.action}
-                                                    </div>
-
-                                                    {event.message && (
-                                                    <div className="text-sm text-muted-foreground">
-                                                        {event.message}
-                                                    </div>
-                                                    )}
-
-                                                    <div className="text-xs mt-1 text-muted-foreground">
-                                                    Status: {event.status}
-                                                    </div>
-                                                </div>
-                                                </div>
-
-                                            ))}
+                                            )}
 
                                             </div>
 

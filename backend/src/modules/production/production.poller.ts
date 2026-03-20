@@ -17,7 +17,7 @@ import { ingestFmsLifecycle } from "./production.repository";
 
 const FMS_BASE =
   process.env.FMS_TRANSPORT_URL ??
-  "http://10.74.77.26:8056/api/v1/transport";
+  "http://10.74.77.71:8056/api/v1/transport";
 
 /* Overview endpoint */
 const FMS_OVERVIEW_URL = `${FMS_BASE}/dashboard/overview`;
@@ -32,6 +32,21 @@ const TERMINAL_STATUSES = new Set([
   "CANCELLED",
   "ERROR"
 ]);
+
+const normalizeTransportStatus = (status?: string | null): string => {
+  const raw = (status ?? "").toUpperCase();
+  if (!raw) return "PENDING";
+  if (raw.includes("COMPLETED") || raw.includes("SUCCEEDED") || raw.includes("DONE")) return "COMPLETED";
+  if (raw.includes("CANCELLED") || raw.includes("CANCELED")) return "CANCELLED";
+  if (raw.includes("FAILED") || raw.includes("ERROR") || raw.includes("ABORTED")) return "FAILED";
+  if (raw.includes("STOPPED")) return "STOPPED";
+  if (raw.includes("PENDING") || raw.includes("QUEUED")) return "PENDING";
+  if (raw.includes("NAVIGATING") || raw.includes("MOVING") || raw.includes("ACTIVE") || raw.includes("IN_PROGRESS")) {
+    return "IN_PROGRESS";
+  }
+  if (raw.includes("ASSIGNED")) return "ASSIGNED";
+  return raw;
+};
 
 /*
 Cache of last known task statuses.
@@ -160,7 +175,7 @@ export const startFmsStatusPoller = (intervalMs = 5000) => {
 
         await ingestFmsLifecycle({
           taskId: taskData.taskId,
-          status: taskData.status,
+          status: normalizeTransportStatus(taskData.status),
           pickStationId: taskData.pickStationId,
           dropStationId: taskData.dropStationId,
           robotId,

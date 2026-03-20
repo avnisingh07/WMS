@@ -6,7 +6,21 @@ import {
   fetchProductionMonitoring,
   saveProductionResponse,
   updateProductionTaskStatus,
-  updateProductionTaskStatusByFmsId
+  updateProductionTaskStatusByFmsId,
+  fetchAllTransportRobotStats,
+  fetchLatestTransportSnapshot,
+  fetchTransportMonitoringSummary,
+  fetchTransportRobotStatsById,
+  fetchTransportSnapshots,
+  fetchTransportStatistics,
+  fetchTransportTaskById,
+  fetchTransportTaskEvents,
+  fetchTransportTasks,
+  insertTransportSnapshot,
+  insertTransportTaskEvent,
+  upsertTransportRobotStats,
+  upsertTransportTask,
+  
 } from "./production.repository";
 //import { PRODUCTION_TASK_LIFECYCLE } from "./production.lifecycle";
 
@@ -20,7 +34,7 @@ interface FMSResponseInput {
 }
 
 const FMS_API_BASE =
-  process.env.FMS_API_URL || "http://10.74.77.26:8056";
+  process.env.FMS_API_URL || "http://10.74.77.71:8056";
 
 const FMS_TRANSPORT_URL =
   process.env.FMS_TRANSPORT_URL ||
@@ -28,6 +42,23 @@ const FMS_TRANSPORT_URL =
 
 const FMS_DASHBOARD_URL = 
   `${FMS_API_BASE}/api/v1/transport/dashboard/overview`;
+const TRANSPORT_TASKS_URL      = `${FMS_TRANSPORT_URL}/dashboard/tasks`;
+const TRANSPORT_ROBOTS_URL     = `${FMS_TRANSPORT_URL}/dashboard/robots`;
+
+const normalizeTransportStatus = (status?: string | null): string => {
+  const raw = (status ?? "").toUpperCase();
+  if (!raw) return "PENDING";
+  if (raw.includes("COMPLETED") || raw.includes("SUCCEEDED") || raw.includes("DONE")) return "COMPLETED";
+  if (raw.includes("CANCELLED") || raw.includes("CANCELED")) return "CANCELLED";
+  if (raw.includes("FAILED") || raw.includes("ERROR") || raw.includes("ABORTED")) return "FAILED";
+  if (raw.includes("STOPPED")) return "STOPPED";
+  if (raw.includes("PENDING") || raw.includes("QUEUED")) return "PENDING";
+  if (raw.includes("NAVIGATING") || raw.includes("MOVING") || raw.includes("ACTIVE") || raw.includes("IN_PROGRESS")) {
+    return "IN_PROGRESS";
+  }
+  if (raw.includes("ASSIGNED")) return "ASSIGNED";
+  return raw;
+};
 
 const tryParseJson = (text: string): unknown => {
   try {
@@ -309,8 +340,218 @@ export const syncFmsTaskStatuses = async (): Promise<void> => {
   for (const task of activeTasks) {
     await updateProductionTaskStatusByFmsId(
       task.taskId,
-      task.status,
+      normalizeTransportStatus(task.status),
       task.robotId ?? null
     );
   }
 };
+
+const safeFetch = async (url: string): Promise<any | null> => {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+};
+ 
+const fetchAllTaskPages = async (): Promise<any[]> => {
+  const first = await safeFetch(`${TRANSPORT_TASKS_URL}?page=1&limit=50`);
+  if (!first?.items) return [];
+ 
+  const totalPages: number = first.pagination?.totalPages ?? 1;
+  let items: any[] = [...first.items];
+ 
+  if (totalPages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, i) =>
+        safeFetch(`${TRANSPORT_TASKS_URL}?page=${i + 2}&limit=50`)
+      )
+    );
+    for (const page of rest) {
+      if (page?.items) items = items.concat(page.items);
+    }
+  }
+ 
+  return items;
+};
+ 
+/* ─────────────────────────────────────────────────────────────────────────────
+   Sync: overview  →  transport_snapshots
+───────────────────────────────────────────────────────────────────────────── */
+ 
+const syncOverviewSnapshot = async (): Promise<void> => {
+  const json = await safeFetch(FMS_TRANSPORT_URL);
+  if (!json?.data) return;
+ 
+  const d = json.data;
+ 
+  await insertTransportSnapshot({
+    total_tasks:         d.totalTasks         ?? 0,
+    active_count:        d.activeCount         ?? 0,
+    completed_last_24h:  d.completedLast24h    ?? 0,
+    failed_last_24h:     d.failedLast24h       ?? 0,
+    throughput_per_hour: d.throughputPerHour   ?? 0,
+    status_breakdown:    d.byStatus            ?? [],
+    phase_metrics:       d.phaseMetrics        ?? [],
+    recent_failures:     d.recentFailures      ?? [],
+    fms_generated_at:    d.generatedAt         ?? null,
+  });
+};
+ 
+/* ─────────────────────────────────────────────────────────────────────────────
+   Sync: task list  →  transport_tasks
+───────────────────────────────────────────────────────────────────────────── */
+ 
+const syncTaskList = async (): Promise<void> => {
+  const tasks = await fetchAllTaskPages();
+  for (const t of tasks) {
+    await upsertTransportTask({
+      task_id:          t.taskId,
+      status:           t.status,
+      progress:         t.progress       ?? 0,
+      robot_id:         t.robotId        ?? null,
+      pick_station_id:  t.pickStationId  ?? null,
+      drop_station_id:  t.dropStationId  ?? null,
+      priority:         t.priority       ?? 5,
+      current_phase:    t.currentPhase   ?? null,
+      retry_count:      t.retryCount     ?? 0,
+      fms_created_at:   t.createdAt      ?? null,
+      fms_started_at:   t.startedAt      ?? null,
+      fms_completed_at: t.completedAt    ?? null,
+    });
+
+    if (t.taskId && t.status) {
+      await updateProductionTaskStatusByFmsId(
+        t.taskId,
+        normalizeTransportStatus(t.status),
+        t.robotId ?? null
+      );
+    }
+  }
+};
+ 
+/* ─────────────────────────────────────────────────────────────────────────────
+   Sync: task detail + events for one task  →  transport_tasks + transport_task_events
+───────────────────────────────────────────────────────────────────────────── */
+ 
+const syncTaskDetail = async (fmsTaskId: string): Promise<void> => {
+  const json = await safeFetch(`${TRANSPORT_TASKS_URL}/${fmsTaskId}`);
+  if (!json?.data) return;
+ 
+  const d = json.data;
+ 
+  await upsertTransportTask({
+    task_id:          d.taskId,
+    status:           d.status,
+    progress:         d.progress             ?? 0,
+    robot_id:         d.robotId              ?? null,
+    pick_station_id:  d.pickStationId        ?? null,
+    drop_station_id:  d.dropStationId        ?? null,
+    priority:         d.priority             ?? 5,
+    current_phase:    d.currentPhase         ?? null,
+    retry_count:      d.metrics?.retryCount  ?? 0,
+    error_message:    d.errorMessage         ?? null,
+    graph_id:         d.graphId              ?? null,
+    fms_created_at:   d.createdAt            ?? null,
+    fms_started_at:   d.startedAt            ?? null,
+    fms_completed_at: d.completedAt          ?? null,
+  });
+ 
+  for (const ev of (d.events ?? [])) {
+    await insertTransportTaskEvent({
+      task_id:      d.taskId,
+      event_type:   ev.eventType,
+      phase_key:    ev.phaseKey    ?? null,
+      from_status:  ev.fromStatus  ?? null,
+      to_status:    ev.toStatus    ?? null,
+      message:      ev.message     ?? null,
+      triggered_by: ev.triggeredBy ?? null,
+      occurred_at:  ev.timestamp,
+    });
+  }
+};
+ 
+/* ─────────────────────────────────────────────────────────────────────────────
+   Sync: robot stats  →  transport_robot_stats
+───────────────────────────────────────────────────────────────────────────── */
+ 
+const syncRobotStats = async (): Promise<void> => {
+  // Get distinct robot IDs from tasks already in local DB
+  const { wmsDbPool: pool } = await import("../../shared/infrastructure/db");
+  const res = await pool.query(
+    `SELECT DISTINCT robot_id FROM transport_tasks WHERE robot_id IS NOT NULL;`
+  );
+  const robotIds: string[] = res.rows.map((r: any) => r.robot_id);
+ 
+  for (const robotId of robotIds) {
+    const json = await safeFetch(`${TRANSPORT_ROBOTS_URL}/${robotId}`);
+    if (!json?.data) continue;
+ 
+    const d = json.data;
+    const lastTask = d.recentTasks?.[0] ?? null;
+ 
+    await upsertTransportRobotStats({
+      robot_id:         d.robotId,
+      active_tasks:     d.activeTasks    ?? 0,
+      completed_tasks:  d.completedTasks ?? 0,
+      failed_tasks:     d.failedTasks    ?? 0,
+      success_rate:     d.successRate    ?? 0,
+      last_task_id:     lastTask?.taskId   ?? null,
+      last_task_status: lastTask?.status   ?? null,
+      last_seen_at:     lastTask?.createdAt ?? null,
+    });
+  }
+};
+ 
+/* ─────────────────────────────────────────────────────────────────────────────
+   syncTransportData — called by server.ts setInterval every 30 s
+───────────────────────────────────────────────────────────────────────────── */
+ 
+export const syncTransportData = async (): Promise<void> => {
+  // 1. Snapshot overview metrics
+  await syncOverviewSnapshot();
+ 
+  // 2. Upsert all tasks from the task list endpoint
+  await syncTaskList();
+ 
+  // 3. Fetch full detail + events only for FAILED tasks
+  //    (most valuable for monitoring; avoids unnecessary calls for healthy tasks)
+  const { rows: failedTasks } = await fetchTransportTasks({
+    page: 1, limit: 100, status: "FAILED",
+  });
+  for (const task of failedTasks) {
+    await syncTaskDetail(task.task_id);
+  }
+ 
+  // 4. Sync robot stats
+  await syncRobotStats();
+};
+ 
+/* ─────────────────────────────────────────────────────────────────────────────
+   READ functions — all serve from local DB, no FMS calls
+───────────────────────────────────────────────────────────────────────────── */
+ 
+export const getTransportTasks = (opts: {
+  page: number;
+  limit: number;
+  status?: string;
+  robot_id?: string;
+}) => fetchTransportTasks(opts);
+ 
+export const getTransportTaskDetail = async (task_id: string) => {
+  const [task, events] = await Promise.all([
+    fetchTransportTaskById(task_id),
+    fetchTransportTaskEvents(task_id),
+  ]);
+  if (!task) return null;
+  return { ...task, events };
+};
+ 
+export const getTransportMonitoring    = () => fetchTransportMonitoringSummary();
+export const getTransportSnapshots     = (limit?: number) => fetchTransportSnapshots(limit);
+export const getLatestTransportSnapshot = () => fetchLatestTransportSnapshot();
+export const getTransportRobots        = () => fetchAllTransportRobotStats();
+export const getTransportRobot         = (robot_id: string) => fetchTransportRobotStatsById(robot_id);
+export const getTransportStatistics    = () => fetchTransportStatistics();

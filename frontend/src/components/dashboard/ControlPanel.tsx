@@ -47,6 +47,24 @@ interface ControlPanelProps {
   cancelStatus?: ActionStatus;
   canCancel?: boolean;
   showModeSwitch?: boolean;
+  cancelTarget?: {
+    fmsTaskId?: string | null;
+    robotId?: string | null;
+  };
+  cancelVerification?: {
+    state: "idle" | "checking" | "confirmed" | "failed";
+    status?: string | null;
+    updatedAt?: string | null;
+    message?: string | null;
+  };
+  activeTask?: {
+    taskId?: string | null;
+    status?: string | null;
+    phase?: string | null;
+    progress?: number | null;
+    updatedAt?: string | null;
+    isActive?: boolean;
+  };
 }
 
 export const ControlPanel = ({
@@ -70,6 +88,9 @@ export const ControlPanel = ({
   cancelStatus = "idle",
   canCancel = false,
   showModeSwitch = true,
+  cancelTarget,
+  cancelVerification,
+  activeTask,
 }: ControlPanelProps) => {
   const stationId = selectedStation ?? "";
   const pickStationId = selectedPickStation ?? "";
@@ -382,13 +403,73 @@ export const ControlPanel = ({
         </div>
       )}
 
+      {(activeTask?.status || activeTask?.isActive || activeTask?.taskId) && (
+        <div className="rounded-xl border border-border/60 bg-muted/40 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-muted-foreground">Active Task</span>
+              {activeTask.taskId && (
+                <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-mono">
+                  {activeTask.taskId}
+                </span>
+              )}
+              {activeTask.status && (
+                <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
+                  {activeTask.status}
+                </span>
+              )}
+              {!activeTask.status && activeTask.isActive && (
+                <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-semibold uppercase tracking-wide">
+                  Waiting for status
+                </span>
+              )}
+              {activeTask.phase && (
+                <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5">
+                  {activeTask.phase}
+                </span>
+              )}
+            </div>
+            {activeTask.updatedAt && (
+              <span className="text-[10px] text-muted-foreground/80">
+                Updated {activeTask.updatedAt}
+              </span>
+            )}
+          </div>
+          {typeof activeTask.progress === "number" && (
+            <div className="mt-2">
+              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                <span>Progress</span>
+                <span className="font-semibold text-foreground">
+                  {Math.round(activeTask.progress)}%
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    activeTask.isActive ? "bg-emerald-500" : "bg-muted-foreground"
+                  )}
+                  style={{ width: `${Math.min(100, Math.max(0, activeTask.progress))}%` }}
+                />
+              </div>
+            </div>
+          )}
+          {activeTask.isActive && (
+            <div className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-amber-600">
+              Task in progress — send disabled
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Send Action Button - Premium design */}
       <Button
         onClick={onSendAction}
         disabled={
           fmsStatus !== "online" ||
           actionStatus === "sending" ||
-          (requiresStationSelection && actionStatus !== "error")
+          (requiresStationSelection && actionStatus !== "error") ||
+          Boolean(activeTask?.isActive)
         }
         className={cn(
           "group relative h-14 w-full gap-3 overflow-hidden text-base font-bold shadow-lg transition-all duration-300",
@@ -408,7 +489,7 @@ export const ControlPanel = ({
           {actionStatus === "idle" && <Send className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />}
 
           <span>
-            {actionStatus === "idle" && "Send Action to FMS"}
+            {actionStatus === "idle" && (activeTask?.isActive ? "Task In Progress" : "Send Action to FMS")}
             {actionStatus === "sending" && "Sending Action..."}
             {actionStatus === "sent" && "Action Sent Successfully"}
             {actionStatus === "error" && "Retry Action"}
@@ -420,39 +501,83 @@ export const ControlPanel = ({
       </Button>
 
       {onCancelTask && (
-        <Button
-          onClick={onCancelTask}
-          disabled={fmsStatus !== "online" || cancelStatus === "sending" || !canCancel}
-          variant="outline"
-          className={cn(
-            "group relative h-12 w-full gap-3 overflow-hidden text-sm font-bold shadow-sm transition-all duration-300",
-            "disabled:opacity-50 disabled:shadow-none",
-            cancelStatus === "idle" &&
-              "border-rose-500/40 bg-rose-500/5 text-rose-600 hover:border-rose-500 hover:bg-rose-500/15 hover:text-foreground hover:shadow-md hover:shadow-rose-500/20",
-            cancelStatus === "sending" &&
-              "border-amber-500/40 bg-amber-500/10 text-amber-700 shadow-amber-500/20",
-            cancelStatus === "sent" &&
-              "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 shadow-emerald-500/20",
-            cancelStatus === "error" &&
-              "border-rose-600/60 bg-rose-500/10 text-rose-700 shadow-rose-500/20"
+        <div className="space-y-2">
+          {cancelTarget?.fmsTaskId && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs font-semibold text-foreground/80">
+              <span>Cancel Target:</span>
+              <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-mono">
+                {cancelTarget.fmsTaskId}
+              </span>
+              <span className="text-muted-foreground/70">on</span>
+              <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-mono">
+                Robot {cancelTarget.robotId ?? "UNKNOWN"}
+              </span>
+            </div>
           )}
-        >
-          <div className="relative z-10 flex items-center gap-3">
-            {cancelStatus === "sending" && <Loader2 className="h-4 w-4 animate-spin" />}
-            {cancelStatus === "sent" && <CheckCircle2 className="h-4 w-4" />}
-            {cancelStatus === "error" && <AlertCircle className="h-4 w-4" />}
-            {cancelStatus === "idle" && <XCircle className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />}
+          {cancelVerification && cancelVerification.state !== "idle" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-background/70 px-3 py-2 text-xs font-semibold text-foreground/80">
+              <span className="uppercase text-muted-foreground/80">Stop Status:</span>
+              <span
+                className={cn(
+                  "rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                  cancelVerification.state === "checking" && "border-amber-500/50 bg-amber-500/10 text-amber-700",
+                  cancelVerification.state === "confirmed" && "border-emerald-500/50 bg-emerald-500/10 text-emerald-700",
+                  cancelVerification.state === "failed" && "border-rose-500/50 bg-rose-500/10 text-rose-700"
+                )}
+              >
+                {cancelVerification.state}
+              </span>
+              {cancelVerification.status && (
+                <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono">
+                  {cancelVerification.status}
+                </span>
+              )}
+              {cancelVerification.updatedAt && (
+                <span className="text-[10px] text-muted-foreground/70">
+                  {cancelVerification.updatedAt}
+                </span>
+              )}
+              {cancelVerification.message && (
+                <span className="text-[10px] text-muted-foreground/70">
+                  {cancelVerification.message}
+                </span>
+              )}
+            </div>
+          )}
+          <Button
+            onClick={onCancelTask}
+            disabled={fmsStatus !== "online" || cancelStatus === "sending" || !canCancel}
+            variant="outline"
+            className={cn(
+              "group relative h-12 w-full gap-3 overflow-hidden text-sm font-bold shadow-sm transition-all duration-300",
+              "disabled:opacity-50 disabled:shadow-none",
+              cancelStatus === "idle" &&
+                "border-rose-500/40 bg-rose-500/5 text-rose-600 hover:border-rose-500 hover:bg-rose-500/15 hover:text-foreground hover:shadow-md hover:shadow-rose-500/20",
+              cancelStatus === "sending" &&
+                "border-amber-500/40 bg-amber-500/10 text-amber-700 shadow-amber-500/20",
+              cancelStatus === "sent" &&
+                "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 shadow-emerald-500/20",
+              cancelStatus === "error" &&
+                "border-rose-600/60 bg-rose-500/10 text-rose-700 shadow-rose-500/20"
+            )}
+          >
+            <div className="relative z-10 flex items-center gap-3">
+              {cancelStatus === "sending" && <Loader2 className="h-4 w-4 animate-spin" />}
+              {cancelStatus === "sent" && <CheckCircle2 className="h-4 w-4" />}
+              {cancelStatus === "error" && <AlertCircle className="h-4 w-4" />}
+              {cancelStatus === "idle" && <XCircle className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />}
 
-            <span>
-              {cancelStatus === "idle" && "Cancel FMS Task"}
-              {cancelStatus === "sending" && "Cancelling Task..."}
-              {cancelStatus === "sent" && "Task Cancelled"}
-              {cancelStatus === "error" && "Retry Cancel"}
-            </span>
-          </div>
+              <span>
+                {cancelStatus === "idle" && "Cancel FMS Task"}
+                {cancelStatus === "sending" && "Cancelling Task..."}
+                {cancelStatus === "sent" && "Task Cancelled"}
+                {cancelStatus === "error" && "Retry Cancel"}
+              </span>
+            </div>
 
-          <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
-        </Button>
+            <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-500 group-hover:translate-x-full" />
+          </Button>
+        </div>
       )}
 
       {lastFmsResponse && (

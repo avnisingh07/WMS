@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { QrCode, Fingerprint, Activity, Clock } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 import { useNavigate } from "react-router-dom";
@@ -8,6 +8,7 @@ import {
   sendProductionActionToFMS,
   saveProductionTaskResponse,
   createProductionTask,  
+  fetchTransportTaskDetail,
 } from "../api/production.api";
 import { cancelFmsTask } from "@/lib/fmsCancel";
 
@@ -28,6 +29,25 @@ type FMSResponsePayload = {
 };
 
 const ROBOT_ID = "2";
+const CANCEL_POLL_INTERVAL_MS = 2000;
+const CANCEL_POLL_MAX_ATTEMPTS = 15;
+const TASK_POLL_INTERVAL_MS = 2000;
+
+type CancelVerification = {
+  state: "idle" | "checking" | "confirmed" | "failed";
+  status?: string | null;
+  updatedAt?: string | null;
+  message?: string | null;
+};
+
+type ActiveTaskStatus = {
+  taskId?: string | null;
+  status?: string | null;
+  phase?: string | null;
+  progress?: number | null;
+  updatedAt?: string | null;
+  isActive?: boolean;
+};
 
 const generateId = () => {
   if (typeof globalThis.crypto?.randomUUID === "function") {
@@ -103,6 +123,10 @@ const ProductionOperationsPage = () => {
   const [fmsStatus, setFmsStatus] = useState<"online" | "offline">("offline");
   const [lastFmsResponse, setLastFmsResponse] = useState<FMSResponsePayload | null>(null);
   const [lastFmsTaskId, setLastFmsTaskId] = useState<string | null>(null);
+  const [cancelVerification, setCancelVerification] = useState<CancelVerification>({ state: "idle" });
+  const [activeTaskStatus, setActiveTaskStatus] = useState<ActiveTaskStatus>({});
+  const cancelPollerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const taskPollerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const uniqueCodes = new Set(scans.filter((s) => s.type === "QR").map((s) => s.data)).size;
 
@@ -128,6 +152,137 @@ const ProductionOperationsPage = () => {
 
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cancelPollerRef.current) clearInterval(cancelPollerRef.current);
+      if (taskPollerRef.current) clearInterval(taskPollerRef.current);
+    };
+  }, []);
+
+  const formatCancelUpdatedAt = (value?: string | null) => {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  };
+
+  const formatTaskUpdatedAt = (value?: string | null) => {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  };
+
+  const isStoppedStatus = (status?: string | null) => {
+    const s = (status ?? "").toUpperCase();
+    return ["CANCELLED", "CANCELED", "FAILED", "COMPLETED", "ABORTED", "STOPPED"].includes(s);
+  };
+
+  const isTerminalStatus = (status?: string | null) => {
+    const s = (status ?? "").toUpperCase();
+    return ["CANCELLED", "CANCELED", "FAILED", "COMPLETED", "ABORTED", "STOPPED"].includes(s);
+  };
+
+  const startTaskMonitoring = (taskId: string) => {
+    if (!taskId) return;
+    if (taskPollerRef.current) clearInterval(taskPollerRef.current);
+
+    const poll = async () => {
+      try {
+        const detail = await fetchTransportTaskDetail(taskId);
+        const status = detail?.status ?? null;
+        const updatedAt = detail?.updated_at ?? detail?.synced_at ?? detail?.fms_completed_at ?? null;
+        const isActive = !isTerminalStatus(status);
+
+        setActiveTaskStatus({
+          taskId,
+          status,
+          phase: detail?.current_phase ?? null,
+          progress: typeof detail?.progress === "number" ? detail.progress : null,
+          updatedAt: formatTaskUpdatedAt(updatedAt),
+          isActive,
+        });
+
+        if (!isActive && taskPollerRef.current) {
+          clearInterval(taskPollerRef.current);
+          taskPollerRef.current = null;
+        }
+      } catch {
+        setActiveTaskStatus((prev) => ({
+          ...prev,
+          taskId,
+          isActive: true,
+        }));
+      }
+    };
+
+    poll();
+    taskPollerRef.current = setInterval(poll, TASK_POLL_INTERVAL_MS);
+  };
+
+  const startCancelVerification = (taskId: string) => {
+    if (!taskId) return;
+    if (cancelPollerRef.current) clearInterval(cancelPollerRef.current);
+
+    let attempts = 0;
+    const poll = async () => {
+      attempts += 1;
+      try {
+        const detail = await fetchTransportTaskDetail(taskId);
+        const status = detail?.status ?? null;
+        const updatedAt = detail?.updated_at ?? detail?.synced_at ?? detail?.fms_completed_at ?? null;
+
+        if (isStoppedStatus(status)) {
+          setCancelVerification({
+            state: "confirmed",
+            status,
+            updatedAt: formatCancelUpdatedAt(updatedAt),
+            message: "Stop confirmed by transport status",
+          });
+          if (cancelPollerRef.current) clearInterval(cancelPollerRef.current);
+          return;
+        }
+
+        if (attempts >= CANCEL_POLL_MAX_ATTEMPTS) {
+          setCancelVerification({
+            state: "failed",
+            status,
+            updatedAt: formatCancelUpdatedAt(updatedAt),
+            message: "No stop confirmation yet",
+          });
+          if (cancelPollerRef.current) clearInterval(cancelPollerRef.current);
+          return;
+        }
+
+        setCancelVerification({
+          state: "checking",
+          status,
+          updatedAt: formatCancelUpdatedAt(updatedAt),
+          message: "Waiting for transport status update",
+        });
+      } catch (err: any) {
+        const message = String(err?.message || "");
+        if (message.toLowerCase().includes("not found") && attempts < CANCEL_POLL_MAX_ATTEMPTS) {
+          setCancelVerification({
+            state: "checking",
+            message: "Waiting for transport task to appear",
+          });
+          return;
+        }
+
+        setCancelVerification({
+          state: "failed",
+          message: err?.message || "Unable to verify stop status",
+        });
+        if (cancelPollerRef.current) clearInterval(cancelPollerRef.current);
+      }
+    };
+
+    setCancelVerification({ state: "checking", message: "Waiting for transport status update" });
+    poll();
+    cancelPollerRef.current = setInterval(poll, CANCEL_POLL_INTERVAL_MS);
+  };
 
   const handleLocalScan = useCallback((data: string) => {
     const scan: ScanEntry = { id: generateId(), timestamp: new Date(), type: "QR", data };
@@ -156,6 +311,9 @@ const ProductionOperationsPage = () => {
     setActionStatus("idle");
     setCancelStatus("idle");
     setLastFmsTaskId(null);
+    setCancelVerification({ state: "idle" });
+    setActiveTaskStatus({});
+    if (taskPollerRef.current) clearInterval(taskPollerRef.current);
   };
 
   const handleSendAction = async () => {
@@ -168,6 +326,8 @@ const ProductionOperationsPage = () => {
       setActionStatus("sending");
       setCancelStatus("idle");
       setLastFmsTaskId(null);
+      setCancelVerification({ state: "idle" });
+      setActiveTaskStatus({});
 
       await createProductionTask({
         task_id: taskId,
@@ -197,6 +357,8 @@ const ProductionOperationsPage = () => {
 
       if (fmsTaskId) {
         setLastFmsTaskId(fmsTaskId);
+        setCancelVerification({ state: "idle" });
+        startTaskMonitoring(fmsTaskId);
       }
 
       await saveProductionTaskResponse(responsePayload).catch(() => undefined);
@@ -230,9 +392,14 @@ const ProductionOperationsPage = () => {
     try {
       setCancelStatus("sending");
 
+      const resolvedRobotId =
+        lastFmsResponse?.robotId && lastFmsResponse.robotId !== "UNKNOWN"
+          ? lastFmsResponse.robotId
+          : ROBOT_ID;
+
       const cancelResponse = await cancelFmsTask({
         fmsTaskId: lastFmsTaskId,
-        robotId: ROBOT_ID,
+        robotId: resolvedRobotId,
       });
 
       const cancelData = (cancelResponse as any)?.data ?? cancelResponse;
@@ -257,6 +424,7 @@ const ProductionOperationsPage = () => {
       setLastFmsResponse(responsePayload);
       setCancelStatus("sent");
       setTimeout(() => setCancelStatus("idle"), 1500);
+      startCancelVerification(lastFmsTaskId);
     } catch (err: any) {
       setLastFmsResponse({
         task_id: lastFmsResponse?.task_id || lastFmsTaskId,
@@ -267,6 +435,10 @@ const ProductionOperationsPage = () => {
         message: err?.message || "Cancel failed",
       });
       setCancelStatus("error");
+      setCancelVerification({
+        state: "failed",
+        message: err?.message || "Cancel failed",
+      });
     }
   };
   return (
@@ -290,6 +462,15 @@ const ProductionOperationsPage = () => {
             actionStatus={actionStatus}
             cancelStatus={cancelStatus}
             canCancel={Boolean(lastFmsTaskId)}
+            cancelTarget={{
+              fmsTaskId: lastFmsTaskId,
+              robotId:
+                lastFmsResponse?.robotId && lastFmsResponse.robotId !== "UNKNOWN"
+                  ? lastFmsResponse.robotId
+                  : ROBOT_ID,
+            }}
+            cancelVerification={cancelVerification}
+            activeTask={activeTaskStatus}
             operationMode="production"
             selectedStation={null}
             selectedPickStation={selectedPickStation}

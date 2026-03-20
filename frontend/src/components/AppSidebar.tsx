@@ -28,7 +28,7 @@ const testNavItems: NavItem[] = [
 const productionNavItems: NavItem[] = [
   { title: "Prod Ops", icon: <Factory className="h-5 w-5" />, path: "/production" },
   { title: "Prod Inventory", icon: <LayoutList className="h-5 w-5" />, path: "/production/inventory" },
-  // { title: "Prod Monitoring", icon: <Radar className="h-5 w-5" />, path: "/production/monitoring" },
+  { title: "Prod Monitoring", icon: <Radar className="h-5 w-5" />, path: "/production/monitoring" },
 ];
 
 export function AppSidebar() {
