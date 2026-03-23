@@ -17,7 +17,7 @@ import { ingestFmsLifecycle } from "./production.repository";
 
 const FMS_BASE =
   process.env.FMS_TRANSPORT_URL ??
-  "http://10.74.77.71:8056/api/v1/transport";
+  "http://10.74.77.26:8056/api/v1/transport";
 
 /* Overview endpoint */
 const FMS_OVERVIEW_URL = `${FMS_BASE}/dashboard/overview`;

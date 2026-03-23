@@ -1,4 +1,4 @@
-const FMS_CANCEL_API_BASE = "http://10.74.77.71:8056/api/v1/transport";
+const FMS_CANCEL_API_BASE = "http://10.74.77.26:8056/api/v1/transport";
 
 type CancelTaskInput = {
   fmsTaskId: string;

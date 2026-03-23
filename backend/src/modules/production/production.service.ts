@@ -34,7 +34,7 @@ interface FMSResponseInput {
 }
 
 const FMS_API_BASE =
-  process.env.FMS_API_URL || "http://10.74.77.71:8056";
+  process.env.FMS_API_URL || "http://10.74.77.26:8056";
 
 const FMS_TRANSPORT_URL =
   process.env.FMS_TRANSPORT_URL ||
