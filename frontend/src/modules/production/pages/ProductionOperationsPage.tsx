@@ -218,13 +218,16 @@ const ProductionOperationsPage = () => {
         station: lastFmsResponse?.station || "-",
         robotName: lastFmsResponse?.robotName || "UNKNOWN",
         robotId: lastFmsResponse?.robotId || ROBOT_ID,
-        status: cancelData?.status || "CANCELLED",
+        status: "CANCELLED",
         message:
           cancelData?.errorMessage ||
           cancelData?.statusDescription ||
           cancelResponse?.message ||
           "Task cancelled",
       };
+
+      await saveProductionTaskResponse(responsePayload).catch(() => {});
+
 
       setLastFmsResponse(responsePayload);
       setCancelStatus("sent");
