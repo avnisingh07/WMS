@@ -148,7 +148,9 @@ export const executeProductionTaskViaFms = async (payload: {
 
   const response = await fetch(FMS_TRANSPORT_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json",
+      "x-api-key": process.env.FMS_API_KEY as string,
+     },
     body: JSON.stringify({ pickStationId, dropStationId }),
   });
 
