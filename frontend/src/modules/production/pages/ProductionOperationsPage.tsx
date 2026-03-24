@@ -115,13 +115,12 @@ const ProductionOperationsPage = () => {
   const [sessionStart, setSessionStart] = useState<Date | null>(null);
   const [uptime, setUptime] = useState("00:00:00");
 
-  const [selectedPickStation, setSelectedPickStation] = useState<string | null>(null);
-  const [selectedDropStation, setSelectedDropStation] = useState<string | null>(null);
+
   const [lastScan, setLastScan] = useState<{ type: ScanEntry["type"]; data: string } | undefined>();
   const [actionStatus, setActionStatus] = useState<ActionStatus>("idle");
   const [cancelStatus, setCancelStatus] = useState<ActionStatus>("idle");
   const [fmsStatus, setFmsStatus] = useState<"online" | "offline">("offline");
-  const [lastFmsResponse, setLastFmsResponse] = useState<FMSResponsePayload | null>(null);
+  //const [lastFmsResponse, setLastFmsResponse] = useState<FMSResponsePayload | null>(null);
   const [lastFmsTaskId, setLastFmsTaskId] = useState<string | null>(null);
   const [cancelVerification, setCancelVerification] = useState<CancelVerification>({ state: "idle" });
   const [activeTaskStatus, setActiveTaskStatus] = useState<ActiveTaskStatus>({});
